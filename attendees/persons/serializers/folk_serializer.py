@@ -3,6 +3,22 @@ from rest_framework import serializers
 
 from attendees.persons.models import Attendee, Folk, FolkAttendee, Relation, Utility
 from attendees.whereabouts.serializers import PlaceSerializer
+from attendees.whereabouts.serializers.place_serializer import PLACE_OWNERS_CACHE, place_owners
+
+
+class FolkListSerializer(serializers.ListSerializer):
+    """With the folks' places prefetched: looks up the owners of every folk's places in one go."""
+
+    def to_representation(self, data):
+        items = data.all() if hasattr(data, "all") else data
+        if isinstance(self.context, dict):
+            places = [
+                place
+                for folk in items
+                for place in getattr(folk, "_prefetched_objects_cache", {}).get("places", ())
+            ]
+            place_owners(places, self.context.setdefault(PLACE_OWNERS_CACHE, {}))
+        return super().to_representation(items)
 
 
 class FolkSerializer(serializers.ModelSerializer):
@@ -11,6 +27,7 @@ class FolkSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folk
         fields = "__all__"
+        list_serializer_class = FolkListSerializer
 
     def to_representation(self, instance):
         places = (

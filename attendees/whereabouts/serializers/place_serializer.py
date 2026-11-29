@@ -1,10 +1,97 @@
+import uuid
+
 from address.models import Address, Locality, State
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from rest_framework import serializers
 
 from attendees.persons.models import Attendee, FolkAttendee, Utility
 from attendees.whereabouts.models import Place
 from attendees.whereabouts.serializers import AddressSerializer
+
+#: Key in a serializer's context under which place owners are kept for the request.
+PLACE_OWNERS_CACHE = "_place_owners"
+
+
+def _owner_key(place):
+    # get_for_id is served from ContentType's own cache: no query per place.
+    return ContentType.objects.get_for_id(place.content_type_id).model, place.object_id
+
+
+def _attendee_label(attendee):
+    division = attendee.division
+    acronym = division.infos.get('acronym', '') if division and isinstance(division.infos, dict) else ''
+    name_orig = attendee.infos.get('names', {}).get('original', '') if isinstance(attendee.infos, dict) else ''
+    return f"{acronym} {name_orig}".strip()
+
+
+def place_owners(places, cache):
+    """
+    Fill `cache` with (attendee id, attendee name) for each place's subject, two queries at most for any number of
+    places:
+
+    - an attendee's place belongs to that attendee (id even if the attendee is gone, name only if not removed);
+    - a folk's place belongs to its current member with the lowest display order (neither if there is none);
+    - any other place to nobody.
+
+    Places already in `cache` are not looked up again.
+    """
+    wanted = {}
+    for place in places:
+        key = _owner_key(place)
+        if key not in cache:
+            wanted.setdefault(key[0], set()).add(key[1])
+    for model in list(wanted):
+        if model not in ("attendee", "folk"):
+            for object_id in wanted.pop(model):
+                cache[(model, object_id)] = (None, None)
+
+    attendee_ids = wanted.get("attendee", set())
+    if attendee_ids:
+        valid = {}
+        for object_id in attendee_ids:
+            cache[("attendee", object_id)] = (str(object_id), None)
+            try:
+                valid[uuid.UUID(str(object_id))] = object_id
+            except ValueError:
+                pass
+        if valid:
+            for attendee in Attendee.objects.select_related('division').filter(pk__in=list(valid), is_removed=False):
+                object_id = valid[attendee.pk]
+                cache[("attendee", object_id)] = (str(object_id), _attendee_label(attendee))
+
+    folk_ids = wanted.get("folk", set())
+    if folk_ids:
+        valid = {}
+        for object_id in folk_ids:
+            cache[("folk", object_id)] = (None, None)
+            try:
+                valid[uuid.UUID(str(object_id))] = object_id
+            except ValueError:
+                pass
+        if valid:
+            now_date = Utility.now_with_timezone().date()
+            members = FolkAttendee.objects.select_related('attendee', 'attendee__division').filter(
+                Q(finish__isnull=True) | Q(finish__gte=now_date),
+                folk_id__in=list(valid),
+                is_removed=False,
+                attendee__is_removed=False,
+            ).order_by('folk_id', 'display_order').distinct('folk_id')  # each folk's first member
+            for member in members:
+                cache[("folk", valid[member.folk_id])] = (str(member.attendee_id), _attendee_label(member.attendee))
+
+
+class PlaceListSerializer(serializers.ListSerializer):
+    """Looks up the owners of the whole list's places in one go before rendering them."""
+
+    def to_representation(self, data):
+        items = data.all() if hasattr(data, "all") else data
+        if isinstance(self.context, dict):
+            place_owners(
+                [p for p in items if "target_attendee_id" not in p.__dict__ or "target_attendee_name" not in p.__dict__],
+                self.context.setdefault(PLACE_OWNERS_CACHE, {}),
+            )
+        return super().to_representation(items)
 
 
 class PlaceSerializer(serializers.ModelSerializer):
@@ -20,6 +107,7 @@ class PlaceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Place
+        list_serializer_class = PlaceListSerializer
         # fields = '__all__'
         fields = [
             f.name for f in model._meta.fields if f.name not in ["is_removed"]
@@ -46,59 +134,22 @@ class PlaceSerializer(serializers.ModelSerializer):
     def get_attendee_id(self, obj):
         target_id = getattr(obj, '__dict__', {}).get('target_attendee_id')
         if target_id is not None:
-            return str(target_id) if target_id else None
-        if obj.content_type.model == 'attendee':
-            return str(obj.object_id)
-        elif obj.content_type.model == 'folk':
-            now_date = Utility.now_with_timezone().date()
-            try:
-                fa = FolkAttendee.objects.filter(
-                    Q(finish__isnull=True) | Q(finish__gte=now_date),
-                    folk_id=obj.object_id,
-                    is_removed=False,
-                    attendee__is_removed=False,
-                ).order_by('display_order').first()
-                if fa:
-                    obj._fallback_fa = fa
-                return str(fa.attendee_id) if fa else None
-            except Exception:
-                return None
-        return None
+            return str(target_id)
+        return self._owner(obj)[0]
 
     def get_attendee_name(self, obj):
         target_name = getattr(obj, '__dict__', {}).get('target_attendee_name')
         if target_name is not None:
-            return target_name if target_name else None
-        if obj.content_type.model == 'attendee':
-            try:
-                att = Attendee.objects.select_related('division').filter(pk=obj.object_id, is_removed=False).first()
-            except Exception:
-                return None
-            if not att:
-                return None
-            acronym = att.division.infos.get('acronym', '') if att.division and isinstance(att.division.infos, dict) else ''
-            name_orig = att.infos.get('names', {}).get('original', '') if isinstance(att.infos, dict) else ''
-            return f"{acronym} {name_orig}".strip()
-        elif obj.content_type.model == 'folk':
-            fa = getattr(obj, '_fallback_fa', None)
-            if fa is None:
-                now_date = Utility.now_with_timezone().date()
-                try:
-                    fa = FolkAttendee.objects.select_related('attendee', 'attendee__division').filter(
-                        Q(finish__isnull=True) | Q(finish__gte=now_date),
-                        folk_id=obj.object_id,
-                        is_removed=False,
-                        attendee__is_removed=False,
-                    ).order_by('display_order').first()
-                except Exception:
-                    return None
-            if not fa or not fa.attendee:
-                return None
-            att = fa.attendee
-            acronym = att.division.infos.get('acronym', '') if att.division and isinstance(att.division.infos, dict) else ''
-            name_orig = att.infos.get('names', {}).get('original', '') if isinstance(att.infos, dict) else ''
-            return f"{acronym} {name_orig}".strip()
-        return None
+            return target_name
+        return self._owner(obj)[1]
+
+    def _owner(self, obj):
+        """The (attendee id, attendee name) a place belongs to, looked up once per request (see place_owners)."""
+        cache = self.context.setdefault(PLACE_OWNERS_CACHE, {}) if isinstance(self.context, dict) else {}
+        key = _owner_key(obj)
+        if key not in cache:
+            place_owners([obj], cache)
+        return cache.get(key, (None, None))
 
     def _get_subject_name(self, validated_data, instance=None):
         ct = validated_data.get('content_type')

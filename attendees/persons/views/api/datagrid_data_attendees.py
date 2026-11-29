@@ -1,6 +1,7 @@
 import json
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import QuerySet
 from django.utils.decorators import method_decorator
 from rest_framework.viewsets import ModelViewSet
 
@@ -30,13 +31,14 @@ class ApiDatagridDataAttendeesViewSet(ModelViewSet):  # from GenericAPIView
         meets_string = self.request.query_params.get("meets", "[]")
         filters_list_string = self.request.query_params.get("filter", "[]")
         include_dead = self.request.query_params.get("include_dead")
-        return AttendeeService.by_datagrid_params(
+        attendees = AttendeeService.by_datagrid_params(
             current_user=self.request.user,
             meets=json.loads(meets_string),
             orderby_string=orderby_string,
             filters_list=json.loads(filters_list_string),
             include_dead=include_dead,
         )  # Datagrid can't send array in standard url params since filters can be dynamic nested arrays
+        return AttendeeMinimalSerializer.prefetch(attendees) if isinstance(attendees, QuerySet) else attendees
 
 
 api_datagrid_data_attendees_viewset = ApiDatagridDataAttendeesViewSet

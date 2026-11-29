@@ -96,6 +96,22 @@ class AttendingMeet(TimeStampedModel, SoftDeletableModel, Utility):
                 finish__gte=Utility.now_with_timezone()
         ).exists()
 
+    @staticmethod
+    def participation_checker(meet):
+        """
+        check_participation_of for many attendees of one meet: one query, then `checker(attendee)` answers as
+        check_participation_of(attendee, meet) would.
+        """
+        if not meet:
+            return lambda attendee: False
+        participants = set(
+            AttendingMeet.objects.filter(
+                meet=meet,
+                finish__gte=Utility.now_with_timezone(),
+            ).values_list("attending__attendee_id", flat=True)
+        )
+        return lambda attendee: attendee.pk in participants
+
 
 class AttendingMeetsHistory(pghistory.get_event_model(
     AttendingMeet,

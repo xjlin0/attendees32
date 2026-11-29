@@ -1,6 +1,7 @@
 import ast
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from rest_framework.viewsets import ModelViewSet
@@ -40,13 +41,14 @@ class ApiRelatedAttendeesViewSet(SpyGuard, ModelViewSet):  # from GenericAPIView
             filters_list_string
         )  # copied from ApiDatagridDataAttendeesViewSet
 
-        return AttendeeService.find_related_ones(
+        related = AttendeeService.find_related_ones(
             current_user=current_user,
             target_attendee=target_attendee,
             querying_attendee_id=querying_attendee_id,
             filters_list=filters_list,
             # priority=priority,
         )
+        return AttendeeMinimalSerializer.prefetch(related) if isinstance(related, QuerySet) else related
 
 
 api_related_attendees_viewset = ApiRelatedAttendeesViewSet
