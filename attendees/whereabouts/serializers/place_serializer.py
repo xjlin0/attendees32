@@ -14,8 +14,10 @@ PLACE_OWNERS_CACHE = "_place_owners"
 
 
 def _owner_key(place):
-    # get_for_id is served from ContentType's own cache: no query per place.
-    return ContentType.objects.get_for_id(place.content_type_id).model, place.object_id
+    content_type_id = place.__dict__.get("content_type_id")
+    if isinstance(content_type_id, int):  # get_for_id is served from ContentType's own cache: no query per place
+        return ContentType.objects.get_for_id(content_type_id).model, place.object_id
+    return place.content_type.model, place.object_id
 
 
 def _attendee_label(attendee):
