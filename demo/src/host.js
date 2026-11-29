@@ -4,18 +4,23 @@
  * iframe below the app's prefix, and the service worker (sw.js) hands every request of it here, where it goes to
  * Django over a raw HTTP/1.1 connection into the guest.
  *
- * - The machine's data disk is in memory: every load starts from the build's congregation, and what a visitor
- *   changes is gone with the tab.
+ * - The machine's data disk is the build's, imported into IndexedDB afresh on every load (a restore needs a disk
+ *   it can identify): every load starts from the build's congregation, and a visitor's changes go with a reload.
+ *   One tab of a browser runs the machine (a Web Lock); a second one is told so.
  * - Cookies live in this page's jar, not the browser's: a service worker cannot set them on its responses. The
  *   persona a visitor picks is a session the build made (create_demo_sessions), so nobody signs in.
  */
-import { checkSupport, createKernel, decodeSnapshot, openDataDisk, openDistroDisk } from './vm/unkernel/web.mjs';
+import {
+  checkSupport, createKernel, decodeSnapshot, importDataDisk, openDataDisk, openDistroDisk, resetDataDisk,
+} from './vm/unkernel/web.mjs';
 
 const DROP_REQUEST = new Set([
   'host', 'connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'content-length', 'upgrade', 'te',
   'trailer', 'cookie', 'origin', 'accept-encoding',
 ]);
 const DROP_RESPONSE = new Set(['connection', 'keep-alive', 'transfer-encoding', 'trailer', 'upgrade', 'set-cookie']);
+const DISK_STORE = 'attendees-demo';
+const OWNER_LOCK = 'attendees-demo-machine';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const $ = (id) => document.getElementById(id);
@@ -203,14 +208,17 @@ async function start(manifest, persona) {
   const template = await download(at(manifest.data.path), part(manifest.data.size));
   got += manifest.data.size;
   const snapGz = await download(at(manifest.snapshot.path), part(manifest.snapshot.size));
+  status('Preparing the machine’s disk');
+  const disk = { name: DISK_STORE, version: 'v1' };
+  await resetDataDisk(disk);
+  await importDataDisk(template, disk);
   status('Starting the machine');
   const snap = decodeSnapshot(await gunzip(snapGz));
   const rootUrl = at(manifest.root.path);
-  const disk = { name: `attendees-demo-${manifest.id}`, template, mode: 'snapshot' };
-  // The same bytes the snapshot was taken on, reached over HTTP and in memory instead of as files: the snapshot's
-  // records of its disks are this browser's (the manifest ties the files together).
+  // The same bytes the snapshot was taken on, reached over HTTP and from IndexedDB instead of as files: the
+  // snapshot's records of its disks are this browser's (the manifest ties the files together).
   const distro = await openDistroDisk(rootUrl);
-  const data = await openDataDisk(disk);
+  const data = await openDataDisk({ ...disk, template, mode: 'persistent' });
   snap.disks = [distro.snapshotState(), data.snapshotState()];
   data.detach?.();
   const kernel = await createKernel({
@@ -218,7 +226,7 @@ async function start(manifest, persona) {
     worker: true,
     transferRestore: true,
     distro: rootUrl,
-    disks: [{ kind: 'data', ...disk }],
+    disks: [{ kind: 'data', ...disk, template, mode: 'persistent' }],
     log: (m) => log('[vm]', m),
   });
   log('machine resumed');
@@ -296,6 +304,14 @@ async function main() {
           list.append(b);
         }
       });
+    // One machine per browser: its disk is in IndexedDB. The lock is held for as long as this tab lives.
+    const owner = await new Promise((resolve) => {
+      void navigator.locks.request(OWNER_LOCK, { ifAvailable: true }, (lock) => {
+        resolve(lock !== null);
+        return lock ? new Promise(() => {}) : undefined;
+      });
+    });
+    if (!owner) throw new Error('The demo is already open in another tab of this browser: use that one, or close it and reload this one.');
     const persona = await pick(manifest.personas.find((p) => p.id === chosen));
     document.body.classList.remove('choosing');
     const url = new URL(location.href);
