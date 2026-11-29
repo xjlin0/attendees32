@@ -16,6 +16,9 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 COMPRESS_ENABLED = False
+# create_demo_sessions: the demo's personas start signed in (their passwords are published with the demo).
+DEMO_SESSIONS_ALLOWED = True
+DEMO_SESSION_AGE = 10 * 365 * 24 * 3600
 LOGGING = {"version": 1, "disable_existing_loggers": False,
            "handlers": {"console": {"class": "logging.StreamHandler"}},
            "root": {"level": "WARNING", "handlers": ["console"]}}
