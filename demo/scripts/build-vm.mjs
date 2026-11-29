@@ -178,8 +178,11 @@ async function systemImage(module) {
   if (process.env.DEMO_VM_EXTRA_CA) copyFileSync(process.env.DEMO_VM_EXTRA_CA, join(stage, 'extra-ca.crt'));
   const out = join(work, 'image');
   mkdirSync(out);
-  const data = join(work, 'build-data.img');
-  await newDataDisk(data, module);
+  // The build machine's disk is kept until the image is packed: a build that fails late resumes where it was
+  // (system.sh skips the steps it finished), instead of installing and compiling everything again.
+  const data = join(CACHE, `system-${key}.img`);
+  if (existsSync(data)) log('system image: resuming on the disk of an unfinished build');
+  else await newDataDisk(data, module);
   log('system image: booting Debian');
   const vm = await createKernel({
     distro: await fetchDistro('debian'), disks: [await openDisk(data)], net: directBackend(), memoryMiB: 2048, log: () => {},
