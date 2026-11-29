@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
+from rest_framework import serializers
 from rest_framework.viewsets import ModelViewSet
 
 from attendees.persons.models import Attendee
@@ -12,13 +13,31 @@ from attendees.persons.services import AttendeeService
 from attendees.users.authorization.route_guard import SpyGuard
 
 
+class AttendeeLookupSerializer(serializers.ModelSerializer):
+    """What a lookup of attendees shows (the attendee page's family grids): rendered as AttendeeMinimalSerializer does."""
+
+    class Meta:
+        model = Attendee
+        fields = ["id", "gender", "infos", "division", "deathday"]
+        read_only_fields = fields
+
+
 @method_decorator([login_required], name='dispatch')
 class ApiRelatedAttendeesViewSet(SpyGuard, ModelViewSet):  # from GenericAPIView
     """
     API endpoint that allows single attendee to be viewed or edited.
+
+    `?fields=lookup` answers reads with only what a lookup shows (AttendeeLookupSerializer) instead of each attendee
+    with their families and places, which a lookup of 30 attendees does not use and costs most of the request.
     """
 
     serializer_class = AttendeeMinimalSerializer
+
+    def wants_lookup(self):
+        return self.request.method == "GET" and self.request.query_params.get("fields") == "lookup"
+
+    def get_serializer_class(self):
+        return AttendeeLookupSerializer if self.wants_lookup() else super().get_serializer_class()
 
     def get_queryset(self):
         """
@@ -48,7 +67,9 @@ class ApiRelatedAttendeesViewSet(SpyGuard, ModelViewSet):  # from GenericAPIView
             filters_list=filters_list,
             # priority=priority,
         )
-        return AttendeeMinimalSerializer.prefetch(related) if isinstance(related, QuerySet) else related
+        if isinstance(related, QuerySet) and not self.wants_lookup():
+            return AttendeeMinimalSerializer.prefetch(related)
+        return related
 
 
 api_related_attendees_viewset = ApiRelatedAttendeesViewSet

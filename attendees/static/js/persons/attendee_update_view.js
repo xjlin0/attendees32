@@ -2960,7 +2960,7 @@ Attendees.datagridUpdate = {
               key: 'id',
               load: (searchOpts) => {
                 const d = new $.Deferred();
-                const params = {take: 30};
+                const params = {take: 30, fields: 'lookup'};  // only what displayExpr shows, not each one's families
                 if (searchOpts.searchValue) {
                   const searchCondition = ['infos__names', searchOpts.searchOperation, searchOpts.searchValue];
                   params.filter = JSON.stringify(searchCondition);
@@ -2979,7 +2979,7 @@ Attendees.datagridUpdate = {
               },
               byKey: (key) => {
                 const d = new $.Deferred();
-                $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint + key + '/')
+                $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint + key + '/', {fields: 'lookup'})
                   .done(result => {
                     d.resolve(result);
                   });
