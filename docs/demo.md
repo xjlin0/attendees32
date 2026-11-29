@@ -80,4 +80,19 @@ node demo/test/smoke.mjs site --base /attendees32/           # needs @playwright
 
 ## Measured
 
-To be filled in from the first complete build.
+A local build and the smoke test (`demo/test/smoke.mjs`, headless Chromium, the site on localhost, a 4-core server
+container), 2026-11-29:
+
+| | |
+| --- | --- |
+| System image (cold) | 62 min: apt 5, Python 3, pip 49 (opencc and psycopg2 compile), packing 5 |
+| Snapshot (with the image cached) | 10 min: the app and database 3, two warm-up passes 5, the snapshot and output 1.5 |
+| Site | 539 MB: system image 409 MiB, snapshot 53 MiB (gzip), data disk 29 MiB (gzip), unkernel 13 MiB, static 36 MB |
+| First load (download from localhost, import the disk, resume, first page) | 9 s |
+| Roster with its people | 3–4 s |
+| A search | 9–11 s |
+| An attendee's record with the family | 21 s |
+| An edit saved | 17 s |
+
+A visitor downloads about 95 MB before the first page (snapshot, data disk, kernel), plus what the machine reads
+of the system image by range. Over a real network, and on a laptop or phone, it will be slower.

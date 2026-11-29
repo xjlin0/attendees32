@@ -5,7 +5,7 @@
  *   node demo/test/smoke.mjs <site> [--base /attendees32/]
  *
  * Checks, with the time each took: the data organizer's roster, a search, an attendee's record with the family,
- * a menu link (written without the prefix) staying in the demo; the parent's own record. Exits non-zero on the
+ * an edit saved, a menu link (written without the prefix) staying in the demo; the parent's own record. Exits non-zero on the
  * first failure, with the page's console.
  */
 import { spawn } from 'node:child_process';
@@ -64,16 +64,36 @@ try {
       await app.locator('div.dataAttendees .dx-data-row').first().waitFor({ timeout: LIMIT });
     });
     await step('a search narrows it', async () => {
+      const rows = () => frame().evaluate(() => [...document.querySelectorAll('div.dataAttendees .dx-data-row')].map((r) => r.innerText).join('\n'));
+      const before = await rows();
       await app.locator('div.dataAttendees .dx-datagrid-search-panel input').fill('Tsai');
-      await app.locator('div.dataAttendees .dx-data-row', { hasText: '蔡' }).first().waitFor({ timeout: LIMIT });
+      const until = Date.now() + LIMIT;
+      for (;;) {
+        const now = await rows();
+        if (now !== before && now.includes('蔡')) break;
+        if (Date.now() > until) throw new Error('the roster did not answer the search');
+        await new Promise((r) => setTimeout(r, 200));
+      }
     });
     await step("an attendee's record shows the family", async () => {
-      await app.locator('div.dataAttendees a[href*="/persons/attendee/"]').first().click();
+      // The grid repeats its fixed column in hidden cells: the visible link is the one a person clicks.
+      await app.locator('div.dataAttendees a[href*="/persons/attendee/"]:visible').first().click({ timeout: LIMIT });
       await app.locator('#family-attendee-datagrid-container .dx-data-row').first().waitFor({ timeout: LIMIT });
     });
+    await step('an edit saves (through the relay: CSRF token, session cookie)', async () => {
+      await app.locator('div.datagrid-attendee-update .dx-texteditor-input').first().waitFor({ timeout: LIMIT });
+      page.once('dialog', (d) => d.accept()); // "Are you sure to toggle editing mode?"
+      await app.locator('label[for="custom-control-edit-checkbox"]').click();
+      await frame().waitForFunction(() => !document.querySelector('div.attendee-form-submits')?.classList.contains('dx-state-disabled'), null, { timeout: LIMIT });
+      await app.locator('div.datagrid-attendee-update input[name="first_name2"]').first().fill('演示');
+      page.once('dialog', (d) => d.accept());
+      await app.locator('div.attendee-form-submits').first().click();
+      await frame().waitForURL(/[?&]success=/, { timeout: LIMIT });
+    });
     await step('a menu link stays in the demo', async () => {
-      const link = app.locator('a[href="/occasions/gatherings/"], a[href$="/occasions/gatherings/"]').first();
-      await link.click({ force: true });
+      // The menu's links are root-absolute (stored in the database), so this is the shim's work.
+      // It sits in a collapsed menu: a click event follows it all the same, through the shim's handler.
+      await app.locator('a[href="/occasions/gatherings/"]').first().dispatchEvent('click');
       await frame()?.waitForURL(/\/app\/occasions\/gatherings\//, { timeout: LIMIT });
     });
   });
