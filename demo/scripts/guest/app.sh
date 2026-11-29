@@ -26,7 +26,7 @@ rm -rf /mnt/out/static && mkdir -p /mnt/out/static
 (cd /app/staticfiles && tar cf - .) | (cd /mnt/out/static && tar xf - --no-same-owner)
 
 t database
-pg_ctlcluster 17 main start
+pg_ctlcluster 17 main status >/dev/null 2>&1 || pg_ctlcluster 17 main start  # the machine's init may have started it
 su postgres -c "pg_restore --no-owner --role=attendees -d attendees /mnt/db/db.dump" 2>/tmp/restore.log || true
 grep -v "must be owner of extension\|COMMENT ON EXTENSION\|errors ignored on restore\|Command was:\|while PROCESSING TOC\|from TOC entry" /tmp/restore.log | head -20 || true
 su postgres -c "psql -q -d attendees -c ANALYZE"
