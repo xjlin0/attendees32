@@ -10,6 +10,8 @@ ALLOWED_HOSTS = ["*"]
 # Django the path below it, and everything Django generates (links, redirects, static files) carries the prefix.
 FORCE_SCRIPT_NAME = env("DEMO_URL_PREFIX", default="").rstrip("/") or None
 STATIC_URL = f"{FORCE_SCRIPT_NAME or ''}/static/"
+# The demo page shows the app in an iframe of its own origin.
+X_FRAME_OPTIONS = "SAMEORIGIN"
 # Keep database connections between requests, as production does: a new Postgres backend per request costs little
 # on a server but a large share of a request's time in an emulated machine.
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=600)  # noqa F405
@@ -17,6 +19,8 @@ DATABASES["default"]["CONN_HEALTH_CHECKS"] = True  # noqa F405
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": ""}}
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 CELERY_TASK_ALWAYS_EAGER = True
+CELERY_BROKER_URL = "memory://"
+CELERY_RESULT_BACKEND = "cache+memory://"  # base takes the broker URL, which is no result backend
 CELERY_TASK_EAGER_PROPAGATES = True
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 COMPRESS_ENABLED = False

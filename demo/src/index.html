@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>attendees32 demo</title>
+  <meta name="description" content="attendees32, the real Django app and its Postgres database, running in your browser.">
+  <style>
+    :root { --ink: #1d2433; --muted: #5b6475; --line: #d9dde5; --paper: #f6f7f9; --accent: #2f5fd0; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); display: flex; flex-direction: column; }
+    header { display: flex; gap: 1rem; align-items: center; padding: .4rem 1rem; border-bottom: 1px solid var(--line); background: #fff; font-size: 13px; }
+    header b { font-weight: 600; }
+    header .note { color: var(--muted); flex: 1; }
+    header a { color: var(--accent); text-decoration: none; }
+    #boot { flex: 1; display: grid; place-items: center; padding: 2rem; }
+    #boot section { max-width: 34rem; width: 100%; }
+    h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+    p { margin: 0 0 1rem; color: var(--muted); }
+    #status { color: var(--ink); min-height: 1.5em; }
+    progress { width: 100%; height: .5rem; }
+    #personas { display: none; gap: .75rem; margin: 1rem 0; }
+    .choosing #personas { display: grid; }
+    #personas button { text-align: left; font: inherit; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; cursor: pointer; }
+    #personas button:hover { border-color: var(--accent); }
+    #personas strong { display: block; color: var(--ink); }
+    #personas span { color: var(--muted); }
+    .failed #status { color: #b3261e; }
+    #app { flex: 1; width: 100%; border: 0; display: none; background: #fff; }
+    .running #app { display: block; }
+    .running #boot { display: none; }
+    .small { font-size: 13px; }
+  </style>
+  <script type="module" src="host.js"></script>
+</head>
+<body>
+  <header>
+    <b>attendees32 demo</b>
+    <span class="note">Runs entirely in your browser; changes are gone when you reload. Signed in as <span id="who">…</span>.</span>
+    <a href="./">Switch person</a>
+    <a href="https://github.com/vrwarp/attendees32" target="_blank" rel="noopener">Source</a>
+  </header>
+  <div id="boot">
+    <section>
+      <h1>attendees32, in your browser</h1>
+      <p>The real Django app and its Postgres database run in a Linux machine inside this tab (unkernel), with a
+        made-up congregation of 350 people. Nothing you do leaves your browser.</p>
+      <div id="personas" aria-label="Who to be"></div>
+      <div id="status" role="status">Loading</div>
+      <progress id="bar" max="1" hidden></progress>
+      <p class="small">Needs a recent Chrome or Edge (137+), Firefox (153+) or Safari (27+). The first visit downloads
+        about 100&nbsp;MB. Other people's passwords are <code>golden-password-1</code>, if you sign out.</p>
+    </section>
+  </div>
+  <iframe id="app" title="attendees32"></iframe>
+</body>
+</html>

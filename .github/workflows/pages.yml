@@ -1,0 +1,114 @@
+name: GitHub Pages demo
+
+# Builds the in-browser demo (docs/demo.md: attendees32 and its Postgres in a Linux machine that the visitor's
+# browser resumes from a snapshot) and publishes it to GitHub Pages on every merge to main. In the repository
+# settings, Pages → Build and deployment → Source must be "GitHub Actions".
+#
+# The first run builds the machine's system image (Debian, Postgres, Python and the requirements, about 50
+# minutes: everything in the machine is emulated); it is cached under a hash of what goes into it, so later runs
+# only make the app's snapshot (about 15 minutes).
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    services:
+      # The golden congregation is made natively, on the Postgres the demo's machine runs (17 with PostGIS), and
+      # restored in the machine from a dump: loading it there would take half an hour.
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: attendees
+          POSTGRES_PASSWORD: attendees
+          POSTGRES_DB: attendees
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U attendees" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.demo
+      DATABASE_URL: postgres://attendees:attendees@127.0.0.1:5432/attendees
+      USE_DOCKER: "no"
+      REDIS_URL: redis://127.0.0.1:6379/0
+      CELERY_BROKER_URL: memory://
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements/base.txt
+      - name: Python requirements (for making the database)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev
+          python -m pip install -r requirements/base.txt
+      - name: The golden congregation
+        run: |
+          python manage.py migrate --noinput
+          python manage.py load_golden_data --seed
+          docker exec ${{ job.services.postgres.id }} pg_dump -U attendees -Fc attendees > "$RUNNER_TEMP/db.dump"
+          ls -l "$RUNNER_TEMP/db.dump"
+
+      # The demo's build runs unkernel, which needs Node 24; the repository's own tooling stays on Node 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Node 24 for the machine's build
+        run: npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/node24" node@24.22.3
+      - run: npm ci
+        working-directory: demo
+      # The system image and the downloads, between runs (the build keys the image on what goes into it).
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/demo-vm
+          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
+          restore-keys: demo-vm-
+      - name: Build the demo
+        run: |
+          "$RUNNER_TEMP/node24/node_modules/.bin/node" demo/scripts/build-vm.mjs --db "$RUNNER_TEMP/db.dump" --out site
+          du -sh site site/vm/*
+        env:
+          DEMO_URL_PREFIX: /${{ github.event.repository.name }}/app
+          REPO_VERSION: ${{ github.ref_name }}/${{ github.sha }}
+      # Saved now, so a failure after this does not cost the next run the system image.
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache/demo-vm
+          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
+
+      - name: Smoke test the built site in Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          "$RUNNER_TEMP/node24/node_modules/.bin/node" demo/test/smoke.mjs site --base /${{ github.event.repository.name }}/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
