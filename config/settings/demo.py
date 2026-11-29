@@ -6,6 +6,10 @@ ENV_NAME = "demo"
 DEBUG = False
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="demo-only-not-secret-the-machine-runs-in-the-visitors-browser")
 ALLOWED_HOSTS = ["*"]
+# Keep database connections between requests, as production does: a new Postgres backend per request costs little
+# on a server but a large share of a request's time in an emulated machine.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=600)  # noqa F405
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True  # noqa F405
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": ""}}
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 CELERY_TASK_ALWAYS_EAGER = True
