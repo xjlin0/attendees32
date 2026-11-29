@@ -6,6 +6,10 @@ ENV_NAME = "demo"
 DEBUG = False
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="demo-only-not-secret-the-machine-runs-in-the-visitors-browser")
 ALLOWED_HOSTS = ["*"]
+# The demo's pages live under a path of the static site (e.g. /attendees32/app on GitHub Pages): the relay hands
+# Django the path below it, and everything Django generates (links, redirects, static files) carries the prefix.
+FORCE_SCRIPT_NAME = env("DEMO_URL_PREFIX", default="").rstrip("/") or None
+STATIC_URL = f"{FORCE_SCRIPT_NAME or ''}/static/"
 # Keep database connections between requests, as production does: a new Postgres backend per request costs little
 # on a server but a large share of a request's time in an emulated machine.
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=600)  # noqa F405
