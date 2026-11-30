@@ -126,9 +126,9 @@ Attendees.attendances = {
       Attendees.attendances.attendancesDatagrid.option('editing.popup.onContentReady', e => e.component.option('toolbarItems[0].visible', enabled));
     }
     if (enabled) {
-      Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
+      Attendees.attendances.generateGatheringsButton && Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
     } else {
-      Attendees.attendances.generateGatheringsButton.option('disabled', !enabled);
+      Attendees.attendances.generateGatheringsButton && Attendees.attendances.generateGatheringsButton.option('disabled', !enabled);
     }
   },
 
@@ -230,7 +230,7 @@ Attendees.attendances = {
               new Date().setMonth(new Date().getMonth() + 1)
           ),
           onValueChanged: (e) => {
-            Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
+            Attendees.attendances.generateGatheringsButton && Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
             const filterTillString = e.value ? e.value.toJSON() : null;  // it can be null to get all rows
             Attendees.utilities.accessItemFromSessionStorage(Attendees.utilities.datagridStorageKeys['attendancesListViewOpts'], 'filterTillString', filterTillString);
             if (Attendees.attendances.filterMeetCheckbox.option('value')) {
@@ -286,7 +286,7 @@ Attendees.attendances = {
             const $meetHelpText = Attendees.attendances.filtersForm.getEditor('meets').element().parent().parent().find(".dx-field-item-help-text");
             const $durationField = Attendees.attendances.filtersForm.getEditor('duration').element().parent().parent();
             Attendees.attendances.selectedMeetHasRule = 0;
-            Attendees.attendances.generateGatheringsButton.option('disabled', true);
+            Attendees.attendances.generateGatheringsButton && Attendees.attendances.generateGatheringsButton.option('disabled', true);
             $meetHelpText.text(defaultHelpText);  // don't use itemOption!! https://supportcenter.devexpress.com/ticket/details/t531683
             if (e.value && e.value.length > 0) {
               // if (Attendees.attendances.attendancesDatagrid.totalCount() > 0) {
@@ -322,7 +322,7 @@ Attendees.attendances = {
                     }
                   });
                   finalHelpText = newHelpTexts.join(', ') + ' from ' + meetStart + ' to ' + meetFinish;
-                  if (Attendees.attendances.selectedMeetHasRule && Attendees.attendances.editSwitcher.option('value') && lastDuration > 0) {
+                  if (Attendees.attendances.generateGatheringsButton && Attendees.attendances.selectedMeetHasRule && Attendees.attendances.editSwitcher && Attendees.attendances.editSwitcher.option('value') && lastDuration > 0) {
                     Attendees.attendances.generateGatheringsButton.option('disabled', false);
                   }
                 } else {
@@ -421,7 +421,7 @@ Attendees.attendances = {
           onValueChanged: (e)=> {
             Attendees.utilities.accessItemFromSessionStorage(Attendees.utilities.datagridStorageKeys['attendancesListViewOpts'], 'selectedCharacterSlugs', e.value);
             Attendees.attendances.filtersForm.validate();
-            Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
+            Attendees.attendances.generateGatheringsButton && Attendees.attendances.generateGatheringsButton.option('disabled', !Attendees.attendances.readyToGenerate());
             const meets = $('div.selected-meets select').val();
             if (meets.length && e.value && e.value.length > 0 && Attendees.attendances.attendancesDatagrid) {
               Attendees.attendances.attendancesDatagrid.refresh();
