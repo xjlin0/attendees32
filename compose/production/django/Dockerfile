@@ -5,6 +5,7 @@ ARG NODE_VERSION=22-bookworm-slim
 FROM node:${NODE_VERSION} AS frontend-build-stage
 WORKDIR /app
 COPY package*.json ./
+COPY libraries ./libraries
 RUN npm ci || npm install
 COPY vite.config.ts tsconfig*.json* ./
 COPY attendees/frontend ./attendees/frontend
