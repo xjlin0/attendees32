@@ -4,7 +4,7 @@ name: GitHub Pages demo
 # browser resumes from a snapshot) and publishes it to GitHub Pages on every merge to main. In the repository
 # settings, Pages → Build and deployment → Source must be "GitHub Actions".
 #
-# The first run builds the machine's system image (Debian, Postgres, Python and the requirements, about 50
+# The first run builds the machine's system image (Alpine, Postgres, Python and the requirements, about 60
 # minutes: everything in the machine is emulated); it is cached under a hash of what goes into it, so later runs
 # only make the app's snapshot (about 15 minutes).
 on:
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .cache/demo-vm
-          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
+          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'demo/scripts/guest/pack.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
           restore-keys: demo-vm-
       - name: Build the demo
         run: |
@@ -89,7 +89,7 @@ jobs:
         if: always()
         with:
           path: .cache/demo-vm
-          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
+          key: demo-vm-${{ hashFiles('demo/scripts/guest/system.sh', 'demo/scripts/guest/pack.sh', 'requirements/base.txt', 'requirements/production.txt', 'demo/package-lock.json', 'demo/scripts/build-vm.mjs') }}
 
       - name: Smoke test the built site in Chromium
         run: |

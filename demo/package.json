@@ -13,6 +13,7 @@
     "smoke": "node test/smoke.mjs"
   },
   "devDependencies": {
+    "fzstd": "0.1.1",
     "unkernel": "0.2.0-261126-fd204d3"
   }
 }

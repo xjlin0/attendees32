@@ -26,20 +26,26 @@ Actions):
 1. **The database, natively.** The workflow migrates and loads the golden congregation
    (`load_golden_data --seed`) into a PostGIS 17 service container and dumps it: done in the machine, this would take
    half an hour.
-2. **The system image** (`demo/scripts/guest/system.sh`): Debian 13 boots under unkernel; apt installs Postgres 17
-   with PostGIS; Python 3.10.12 (python-build-standalone, pinned by hash) gets the requirements in `/opt/venv`
-   (wheels for linux aarch64 downloaded on the host; psycopg2 and opencc compile in the guest with GCC 12, as GCC 14
-   rejects opencc's rapidjson); the build tools go again; the root is packed as a zstd erofs image (the compression
-   this kernel reads). It is cached under a hash of its inputs (CI: `.cache/demo-vm`); a build that fails partway
-   resumes on its kept disk.
-3. **The snapshot** (`demo/scripts/guest/app.sh`): the image boots with a fresh data disk; the code goes to `/app`;
-   `collectstatic` (the files also go to the site); the dump is restored and analyzed; `create_demo_sessions` signs
+2. **The system image** (`demo/scripts/guest/system.sh`): Alpine boots under unkernel; apk installs Postgres 18
+   with PostGIS (Alpine builds its PostGIS for 18; the dump from 17 restores into it); Python 3.10.20
+   (python-build-standalone's musl build, pinned by hash) gets the requirements in `/opt/venv` (musllinux wheels
+   downloaded on the host; psycopg2 compiles with clang, as this Python's flags are clang's, and opencc with GCC
+   and `-fpermissive -Wno-template-body -include cstdint`, which its rapidjson and headers need on GCC 15; the
+   wheels' `*-linux-gnu.so` extensions are renamed to this Python's musl suffix); the build tools, pip and the
+   test suites go again; the root is written out as a tar.
+3. **Packing** (`demo/scripts/guest/pack.sh`): Debian (whose `mkfs.erofs` has zstd, the compression this kernel
+   reads; Alpine's has not) packs that root as an erofs image. The image is cached under a hash of its inputs (CI:
+   `.cache/demo-vm`); a build that fails partway resumes on its kept disk.
+4. **The snapshot** (`demo/scripts/guest/app.sh`): the image boots with a fresh data disk; the code goes to `/app`;
+   `collectstatic` (the files go to the site; the machine keeps only their manifest, which is all Django reads);
+   the database cluster is made on the data disk and the dump restored and analyzed; `create_demo_sessions` signs
    the personas in; gunicorn (1 worker, 4 threads) starts and is warmed with `demo/scripts/warm.json` (every request
    the demo's main pages make), so a visitor's first requests are not the machine's first; the machine is saved
    and stopped.
-4. **Output:** the image, the data disk (its non-zero blocks, kwsparse, gzip), the snapshot (gzip), unkernel's
-   browser files, `manifest.json` (file names carry their hashes; `prefix` is where the app lives, `personas` their
-   sessions).
+5. **Output:** the image, the data disk (its non-zero blocks, kwsparse) and the snapshot, both zstd (level 22,
+   long-distance matching over a 64 MiB window: fzstd decodes a larger one to wrong bytes, so the build decodes
+   each with fzstd and compares), unkernel's browser files, fzstd, `manifest.json` (file names carry their hashes;
+   `prefix` is where the app lives, `personas` their sessions).
 
 `DEMO_URL_PREFIX` (`/<repo>/app` in the workflow) is baked in: Django writes it into links, redirects and static
 URLs (`FORCE_SCRIPT_NAME` in `config/settings/demo.py`), so the site has to be served at that path.
@@ -47,9 +53,10 @@ URLs (`FORCE_SCRIPT_NAME` in `config/settings/demo.py`), so the site has to be s
 ## In the browser (`demo/src`)
 
 - **Start.** The page registers the service worker (reloading once on the first visit, so it is controlled), the
-  visitor picks a persona (or `?as=`), the page downloads the data disk and the snapshot and resumes the machine in
-  a Web Worker (768 MiB, 1 CPU). The data disk is in memory: every load starts from the build's congregation, and a
-  visitor's changes are gone with the tab.
+  visitor picks a persona (or `?as=`), the page downloads the data disk and the snapshot, decodes them with fzstd
+  (no browser decodes zstd natively yet; fzstd is faster here than the browser's own gzip was), and resumes the
+  machine in a Web Worker (768 MiB, 1 CPU). The data disk is imported into IndexedDB afresh on every load: every load starts
+  from the build's congregation, and a visitor's changes are gone with a reload.
 - **HTTP.** The service worker posts each of the app's requests to the page, which sends it to gunicorn over a raw
   HTTP/1.1 connection into the guest (unkernel `connect`) and streams the answer back. Cookies live in the page's
   jar (a service worker cannot set them): the persona's session from the manifest, then whatever Django sets.

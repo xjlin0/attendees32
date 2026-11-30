@@ -13,6 +13,8 @@
 import {
   checkSupport, createKernel, decodeSnapshot, importDataDisk, openDataDisk, openDistroDisk, resetDataDisk,
 } from './vm/unkernel/web.mjs';
+// The data disk and the snapshot are zstd (the build checks fzstd decodes them); no browser decodes it natively yet.
+import { decompress as unzstd } from './vm/fzstd/index.mjs';
 
 const DROP_REQUEST = new Set([
   'host', 'connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'content-length', 'upgrade', 'te',
@@ -50,8 +52,6 @@ async function download(url, onFrac) {
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
-const gunzip = async (bytes) =>
-  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 // ---------------------------------------------------------------- HTTP/1.1 into the guest
 
@@ -205,15 +205,15 @@ async function start(manifest, persona) {
   let got = 0;
   const part = (size) => (f) => status('Downloading the demo', (got + f * size) / total);
   status('Downloading the demo', 0);
-  const template = await download(at(manifest.data.path), part(manifest.data.size));
+  const template = unzstd(await download(at(manifest.data.path), part(manifest.data.size)));
   got += manifest.data.size;
-  const snapGz = await download(at(manifest.snapshot.path), part(manifest.snapshot.size));
+  const snapZ = await download(at(manifest.snapshot.path), part(manifest.snapshot.size));
   status('Preparing the machine’s disk');
   const disk = { name: DISK_STORE, version: 'v1' };
   await resetDataDisk(disk);
   await importDataDisk(template, disk);
   status('Starting the machine');
-  const snap = decodeSnapshot(await gunzip(snapGz));
+  const snap = decodeSnapshot(unzstd(snapZ));
   const rootUrl = at(manifest.root.path);
   // The same bytes the snapshot was taken on, reached over HTTP and from IndexedDB instead of as files: the
   // snapshot's records of its disks are this browser's (the manifest ties the files together).
