@@ -88,18 +88,25 @@ node demo/test/smoke.mjs site --base /attendees32/           # needs @playwright
 ## Measured
 
 A local build and the smoke test (`demo/test/smoke.mjs`, headless Chromium, the site on localhost, a 4-core server
-container), 2026-11-29:
+container), 2026-11-30:
 
 | | |
 | --- | --- |
-| System image (cold) | 62 min: apt 5, Python 3, pip 49 (opencc and psycopg2 compile), packing 5 |
-| Snapshot (with the image cached) | 10 min: the app and database 3, two warm-up passes 5, the snapshot and output 1.5 |
-| Site | 539 MB: system image 409 MiB, snapshot 53 MiB (gzip), data disk 29 MiB (gzip), unkernel 13 MiB, static 36 MB |
-| First load (download from localhost, import the disk, resume, first page) | 9 s |
+| System image (cold) | about 60 min on Alpine, most of it pip compiling opencc and psycopg2 |
+| Snapshot (with the image cached) | 11 min: the app and database, two warm-up passes, then zstd (about 3 min) |
+| Site | 305 MB: system image 214 MiB, snapshot 34 MiB (zstd), data disk 8.8 MiB (zstd), unkernel 13 MiB, static 36 MB |
+| First load (download from localhost, import the disk, resume, first page) | 8 s |
 | Roster with its people | 3–4 s |
-| A search | 9–11 s |
-| An attendee's record with the family | 21 s |
-| An edit saved | 17 s |
+| A search | 12 s |
+| An attendee's record with the family | 18 s |
+| An edit saved | 15 s |
 
-A visitor downloads about 95 MB before the first page (snapshot, data disk, kernel), plus what the machine reads
-of the system image by range. Over a real network, and on a laptop or phone, it will be slower.
+What a visitor downloads (the snapshot, data disk and kernel up front, then what the machine reads of the system
+image by range, and the pages' static files):
+
+| | Debian, gzip (before) | Alpine, zstd |
+| --- | --- | --- |
+| Member persona, first visit | 105.5 MiB | 56.5 MiB |
+| Organizer's whole smoke session | 113.9 MiB | 65.0 MiB |
+
+Over a real network, and on a laptop or phone, it will be slower.
