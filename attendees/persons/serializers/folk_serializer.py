@@ -1,9 +1,8 @@
-from django.db.models import Q
 from rest_framework import serializers
 
 from attendees.persons.models import Attendee, Folk, FolkAttendee, Relation, Utility
 from attendees.whereabouts.serializers import PlaceSerializer
-from attendees.whereabouts.serializers.place_serializer import PLACE_OWNERS_CACHE, place_owners
+from attendees.whereabouts.serializers.place_serializer import PLACE_OWNERS_CACHE, owner_key, place_owners
 
 
 class FolkListSerializer(serializers.ListSerializer):
@@ -15,6 +14,7 @@ class FolkListSerializer(serializers.ListSerializer):
             places = [
                 place
                 for folk in items
+                if "folkattendee_set" not in getattr(folk, "_prefetched_objects_cache", {})  # labelled in to_representation
                 for place in getattr(folk, "_prefetched_objects_cache", {}).get("places", ())
             ]
             place_owners(places, self.context.setdefault(PLACE_OWNERS_CACHE, {}))
@@ -30,30 +30,17 @@ class FolkSerializer(serializers.ModelSerializer):
         list_serializer_class = FolkListSerializer
 
     def to_representation(self, instance):
-        places = (
-            instance._prefetched_objects_cache.get("places")
-            if hasattr(instance, "_prefetched_objects_cache")
-            else None
-        )
-        if places is not None or hasattr(instance, "places"):
+        """
+        With the folk's current members prefetched (folkattendee_set, current ones only, in display order), its
+        places are labelled with the first of them here. Otherwise PlaceSerializer looks the owners up, once per
+        request for all places (place_owners).
+        """
+        prefetched = getattr(instance, "_prefetched_objects_cache", {})
+        if "folkattendee_set" in prefetched:
             primary_id = None
             primary_name = None
-
-            if (
-                hasattr(instance, "_prefetched_objects_cache")
-                and "folkattendee_set" in instance._prefetched_objects_cache
-            ):
-                active_fas = instance.folkattendee_set.all()
-                primary_fa = active_fas[0] if active_fas else None
-            else:
-                now_date = Utility.now_with_timezone().date()
-                primary_fa = FolkAttendee.objects.filter(
-                    Q(finish__isnull=True) | Q(finish__gte=now_date),
-                    folk_id=instance.id,
-                    is_removed=False,
-                    attendee__is_removed=False,
-                ).select_related("attendee__division").order_by("display_order").first()
-
+            active_fas = instance.folkattendee_set.all()
+            primary_fa = active_fas[0] if active_fas else None
             if primary_fa and primary_fa.attendee:
                 att = primary_fa.attendee
                 acronym = (
@@ -69,11 +56,11 @@ class FolkSerializer(serializers.ModelSerializer):
                 primary_name = f"{acronym} {name_orig}".strip()
                 primary_id = str(primary_fa.attendee_id)
 
-            target_places = places if places is not None else instance.places.all()
+            target_places = prefetched["places"] if "places" in prefetched else instance.places.all()
             for place in target_places:
                 if (
                     getattr(place, "__dict__", {}).get("target_attendee_id") is None
-                    and getattr(place.content_type, "model", None) == "folk"
+                    and owner_key(place)[0] == "folk"
                 ):
                     place.target_attendee_id = primary_id or ""
                     place.target_attendee_name = primary_name or ""

@@ -13,7 +13,8 @@ from attendees.whereabouts.serializers import AddressSerializer
 PLACE_OWNERS_CACHE = "_place_owners"
 
 
-def _owner_key(place):
+def owner_key(place):
+    """(model name, object id) of the place's subject, without a query per place."""
     content_type_id = place.__dict__.get("content_type_id")
     if isinstance(content_type_id, int):  # get_for_id is served from ContentType's own cache: no query per place
         return ContentType.objects.get_for_id(content_type_id).model, place.object_id
@@ -40,7 +41,7 @@ def place_owners(places, cache):
     """
     wanted = {}
     for place in places:
-        key = _owner_key(place)
+        key = owner_key(place)
         if key not in cache:
             wanted.setdefault(key[0], set()).add(key[1])
     for model in list(wanted):
@@ -136,19 +137,19 @@ class PlaceSerializer(serializers.ModelSerializer):
     def get_attendee_id(self, obj):
         target_id = getattr(obj, '__dict__', {}).get('target_attendee_id')
         if target_id is not None:
-            return str(target_id)
+            return str(target_id) if target_id else None
         return self._owner(obj)[0]
 
     def get_attendee_name(self, obj):
         target_name = getattr(obj, '__dict__', {}).get('target_attendee_name')
         if target_name is not None:
-            return target_name
+            return target_name if target_name else None
         return self._owner(obj)[1]
 
     def _owner(self, obj):
         """The (attendee id, attendee name) a place belongs to, looked up once per request (see place_owners)."""
         cache = self.context.setdefault(PLACE_OWNERS_CACHE, {}) if isinstance(self.context, dict) else {}
-        key = _owner_key(obj)
+        key = owner_key(obj)
         if key not in cache:
             place_owners([obj], cache)
         return cache.get(key, (None, None))
