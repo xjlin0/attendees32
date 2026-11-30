@@ -373,7 +373,7 @@ async function main() {
   });
   for (const f of ['LICENSE', 'LICENSE-MIT', 'THIRD-PARTY.md']) copyFileSync(join(pkg, f), join(vmDir, 'unkernel', f));
   // fzstd, the page's zstd decoder (one ES module), with its licence.
-  const fzstd = dirname(require.resolve('fzstd/package.json'));
+  const fzstd = dirname(dirname(require.resolve('fzstd')));  // lib/index.js (its exports hide package.json)
   mkdirSync(join(vmDir, 'fzstd'));
   copyFileSync(join(fzstd, 'esm/index.mjs'), join(vmDir, 'fzstd/index.mjs'));
   copyFileSync(join(fzstd, 'LICENSE'), join(vmDir, 'fzstd/LICENSE'));
