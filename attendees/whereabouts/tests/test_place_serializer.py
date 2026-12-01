@@ -1,5 +1,6 @@
 import pytest
 import datetime
+import uuid
 from unittest.mock import patch, MagicMock
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.models import Group
@@ -36,23 +37,26 @@ class TestPlaceSerializer:
         mock_place.distance_miles = None
         mock_place.address = None
 
-        # Mock the Django ORM query chain: FolkAttendee.objects.filter().order_by().first()
+        # Mock the Django ORM query chain: each folk's first current member, by display order
+        # (FolkAttendee.objects.select_related().filter().order_by().distinct()).
         mock_query_result = MagicMock()
+        mock_query_result.folk_id = uuid.UUID('999e4567-e89b-12d3-a456-426614174000')
         mock_query_result.attendee_id = 'winner-attendee-uuid'
         mock_query_result.attendee.division.infos = {"acronym": "MCK"}
         mock_query_result.attendee.infos = {"names": {"original": "Mock Winner"}}
-        
-        mock_folk_attendee.objects.filter.return_value.order_by.return_value.first.return_value = mock_query_result
-        mock_folk_attendee.objects.select_related.return_value.filter.return_value.order_by.return_value.first.return_value = mock_query_result
+
+        query = mock_folk_attendee.objects.select_related.return_value.filter
+        query.return_value.order_by.return_value.distinct.return_value = [mock_query_result]
 
         serializer = PlaceSerializer(mock_place)
-        
+
         assert serializer.data['attendee_id'] == 'winner-attendee-uuid'
         assert serializer.data['attendee_name'] == 'MCK Mock Winner'
         # Verify the query was built correctly with valid filters
-        _, kwargs = mock_folk_attendee.objects.filter.call_args
-        assert kwargs['folk_id'] == '999e4567-e89b-12d3-a456-426614174000'
+        _, kwargs = query.call_args
+        assert kwargs['folk_id__in'] == [uuid.UUID('999e4567-e89b-12d3-a456-426614174000')]
         assert kwargs['is_removed'] is False
+        query.return_value.order_by.assert_called_once_with('folk_id', 'display_order')
 
     def test_attendee_id_with_unrelated_content_type(self):
         mock_place = MagicMock()

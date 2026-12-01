@@ -154,9 +154,11 @@ class AttendeeService:
 
     @staticmethod
     def by_datagrid_params(
-        current_user, meets, orderby_string, filters_list, include_dead
+        current_user, meets, orderby_string, filters_list, include_dead, with_aggregates=True
     ):
         """
+        :param with_aggregates: False leaves out the per-attendee aggregates (DATAGRID_AGGREGATES), which the
+                                attendees grid can then add for one page only (datagrid_page_needs_aggregates)
         :param current_user:
         :param meets: attendee participated assembly ids. Exception: if assembly is in organization's
                       all_access_assemblies, all attendee of the same org will be return
@@ -192,10 +194,20 @@ class AttendeeService:
             if current_user.can_see_all_organizational_meets_attendees()
             else current_user.attendee.scheduling_attendees()
         )
-        return (
-            qs.select_related()
-            .prefetch_related()
-            .annotate(
+        base = qs.select_related().prefetch_related()
+        if with_aggregates:
+            base = AttendeeService.with_datagrid_aggregates(base, now, visitor_meet_id)
+        # Rows the chosen sort ties on (same gender, no birthday) come in id order, so a page is the same rows
+        # whichever plan the database picks, and paging through ties neither repeats nor skips anyone.
+        return base.filter(final_query).distinct().order_by(*orderby_list, "id")
+
+    #: The per-attendee aggregates of the attendees grid (with_datagrid_aggregates).
+    DATAGRID_AGGREGATES = ("attendingmeets", "folkcities", "visitor_since")
+
+    @staticmethod
+    def with_datagrid_aggregates(queryset, now, visitor_meet_id):
+        """The attendees grid's per-attendee aggregates: current participations, family places, visitor since."""
+        return queryset.annotate(
                 attendingmeets=Coalesce(JSONBAgg(  # Coalesce required or null/true/false will break sorting
                     Func(
                         Value('attendingmeet_id'), 'attendings__attendingmeet',
@@ -224,9 +236,29 @@ class AttendeeService:
                                         delimiter=", ",
                                         distinct=True,
                                         default=None),
-            ).filter(final_query).distinct()
-            .order_by(*orderby_list)
         )
+
+    @staticmethod
+    def datagrid_page_needs_aggregates(current_user, meets, orderby_string, filters_list):
+        """
+        Whether the grid's sort or filter refers to one of DATAGRID_AGGREGATES (a meet column sorts by
+        attendingmeets). If not, the rows of a page are the same with or without them, so they can be computed
+        for that page alone instead of for every attendee before the page is cut.
+        """
+        for sorter in AttendeeService.orderby_parser(orderby_string, meets, current_user):
+            if not isinstance(sorter, str) or sorter.lstrip("-").split("__")[0] in AttendeeService.DATAGRID_AGGREGATES:
+                return True
+
+        def refers(q):
+            for child in q.children:
+                if isinstance(child, Q):
+                    if refers(child):
+                        return True
+                elif child[0].split("__")[0] in AttendeeService.DATAGRID_AGGREGATES:
+                    return True
+            return False
+
+        return refers(AttendeeService.filter_parser(filters_list, meets, current_user))
 
     @staticmethod
     def orderby_parser(orderby_string, meets, current_user):

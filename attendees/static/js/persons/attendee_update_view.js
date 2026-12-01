@@ -1,4 +1,5 @@
 Attendees.datagridUpdate = {
+  relatedAttendeesLoads: {},  // requests in flight by their params: the family and relationship grids load the same list at once
   attendeeMainDxForm: null,  // will be assigned later, may not needed if use native form.submit()?
   attendeeMainDxFormDefault: {
     infos: {
@@ -2959,20 +2960,26 @@ Attendees.datagridUpdate = {
               key: 'id',
               load: (searchOpts) => {
                 const d = new $.Deferred();
-                const params = {take: 30};
+                const params = {take: 30, fields: 'lookup'};  // only what displayExpr shows, not each one's families
                 if (searchOpts.searchValue) {
                   const searchCondition = ['infos__names', searchOpts.searchOperation, searchOpts.searchValue];
                   params.filter = JSON.stringify(searchCondition);
                 }
-                $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint, params)
-                  .done(result => {
-                    d.resolve(result.data);
-                  });
+                // Both grids' lookups ask for the same list while the page starts: one request answers both.
+                const inFlight = Attendees.datagridUpdate.relatedAttendeesLoads;
+                const loadKey = JSON.stringify(params);
+                if (!inFlight[loadKey]) {
+                  inFlight[loadKey] = $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint, params)
+                    .always(() => { delete inFlight[loadKey]; });
+                }
+                inFlight[loadKey].done(result => {
+                  d.resolve(result.data);
+                });
                 return d.promise();
               },
               byKey: (key) => {
                 const d = new $.Deferred();
-                $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint + key + '/')
+                $.get(Attendees.datagridUpdate.attendeeAttrs.dataset.relatedAttendeesEndpoint + key + '/', {fields: 'lookup'})
                   .done(result => {
                     d.resolve(result);
                   });

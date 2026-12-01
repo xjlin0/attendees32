@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import viewsets
 
 from attendees.persons.models import Attendee, FolkAttendee, Utility, Past
+from attendees.whereabouts.models import Place
 from attendees.persons.serializers import FolkAttendeeSerializer
 from attendees.persons.services import AttendingMeetService
 from attendees.users.authorization.drf_guards import DrfSpyGuard
@@ -66,6 +67,9 @@ class ApiDatagridDataFolkAttendeesViewsSet(viewsets.ModelViewSet
                 folk__in=target_attendee_in_others_other_folks,
                ).select_related(  # the serializer nests each row's folk
                 "folk",
+               ).prefetch_related(  # and the folk's places and members
+                Prefetch("folk__places", queryset=Place.objects.select_related("address__locality__state")),
+                "folk__attendees",
                ).order_by(
                 "folk",
                 "folk__display_order",
