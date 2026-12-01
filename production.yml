@@ -17,7 +17,7 @@ services:
       - redis
     user: "1001"
     volumes:
-      - .:/app:z
+      - ./attendees/media:/app/attendees/media:z
     env_file:
       - ./.envs/.production/.django
       - ./.envs/.production/.postgres
