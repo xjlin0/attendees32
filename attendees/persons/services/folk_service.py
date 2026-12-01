@@ -1,10 +1,11 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 from django.contrib.postgres.aggregates.general import  ArrayAgg
-from django.db.models import Max, OuterRef, Q, Subquery, Count
+from django.db.models import Max, OuterRef, Prefetch, Q, Subquery, Count
 
 from attendees.occasions.models import Meet
 from attendees.persons.models import Attendee, Folk, FolkAttendee, Utility, AttendingMeet
+from attendees.whereabouts.models import Place
 from attendees.whereabouts.services import PlaceService
 
 
@@ -54,23 +55,34 @@ class FolkService:
                 ),
             ).distinct().order_by('householder_last_name', 'householder_first_name', 'householder_first_name2')
 
+            # Each family's listed members and first place, for all families in two queries rather than per family.
+            listed_members = FolkAttendee.objects.filter(
+                is_removed=False,
+                attendee__deathday__isnull=True,
+                attendee__is_removed=False,
+                attendee__attendings__in=directory_meet.attendings.filter(
+                    attendingmeet__is_removed=False,
+                    attendingmeet__finish__gte=Utility.now_with_timezone()
+                )
+            ).exclude(
+                role__title="masked"  # for joined attendees not to be shown in certain families
+            ).exclude(
+                finish__lte=datetime.now(timezone.utc)
+            ).select_related('attendee', 'role').order_by('display_order', 'id')
+            families_in_directory = families_in_directory.prefetch_related(
+                Prefetch('folkattendee_set', queryset=listed_members, to_attr='directory_members'),
+                Prefetch(
+                    'places',  # in the places' own order (by display_order): the first is the family's address
+                    queryset=Place.objects.select_related('address__locality__state'),
+                    to_attr='directory_places',
+                ),
+            )
+            is_member = AttendingMeet.participation_checker(member_meet)
+
             for family in families_in_directory:
                 attrs = {}
-                
-                folk_attendees = family.folkattendee_set.filter(
-                    is_removed=False,
-                    attendee__deathday__isnull=True,
-                    attendee__is_removed=False,
-                    attendee__attendings__in=directory_meet.attendings.filter(
-                        attendingmeet__is_removed=False,
-                        attendingmeet__finish__gte=Utility.now_with_timezone()
-                    )
-                ).exclude(
-                    role__title="masked"  # for joined attendees not to be shown in certain families
-                ).exclude(
-                    finish__lte=datetime.now(timezone.utc)
-                ).select_related('attendee').order_by('display_order')
 
+                folk_attendees = family.directory_members
                 attendees = [fa.attendee for fa in folk_attendees]
 
                 if attendees:
@@ -86,12 +98,12 @@ class FolkService:
                     if email1:
                         attrs['email1'] = email1
 
-                    is_householder_member = member_meet and AttendingMeet.check_participation_of(attendees[0], member_meet)
+                    is_householder_member = member_meet and is_member(attendees[0])
                     householder_title = f'{attendees[0].last_name}, {attendees[0].first_name}{"*" if is_householder_member else ""}'
                     name2_title = f'{attendees[0].name2()}'
                     if len(parents) > 1:
                         name2_title += f' {parents[1].name2()}'
-                        is_parent1_member = member_meet and AttendingMeet.check_participation_of(parents[1], member_meet)
+                        is_parent1_member = member_meet and is_member(parents[1])
                         householder_title += f' & {parents[1].first_name}{"*" if is_parent1_member else ""}'
                         phone2 = parents[1].infos.get('contacts', {}).get('phone1')  # only phone1 published in directory
                         if phone2 and phone1 != phone2:
@@ -101,7 +113,7 @@ class FolkService:
                             attrs['email2'] = email2
                     attrs['household_title'] = householder_title
 
-                    family_address = family.places.first() and family.places.first().address  # implicitly ordered by display_order of place
+                    family_address = family.directory_places and family.directory_places[0].address  # implicitly ordered by display_order of place
                     if family_address:
                         address_line1 = f'{family_address.street_number} {family_address.route}'
                         address_line2 = f'{family_address.locality.name}, {family_address.locality.state.code} {family_address.locality.postal_code}'
@@ -115,13 +127,13 @@ class FolkService:
 
                     attendees_attr = []
                     for attendee in attendees:
-                        is_attendee_member = member_meet and AttendingMeet.check_participation_of(attendee, member_meet)
+                        is_attendee_member = member_meet and is_member(attendee)
                         attendees_attr.append({
                             'id': attendee.id,
                             'first_name': f'{attendee.first_name}{"*" if is_attendee_member else ""}',
                             'name2': attendee.name2(),
                             'photo_url': attendee.photo and attendee.photo.url,
-                            'is_member': member_meet and AttendingMeet.check_participation_of(attendee, member_meet),
+                            'is_member': is_attendee_member,
                         })
                     attrs['attendees'] = attendees_attr
 
@@ -311,7 +323,11 @@ class FolkService:
 
             families_in_directory = Folk.objects.filter(
                 division__organization=user_organization,
-            ).prefetch_related('folkattendee_set', 'attendees', 'places').annotate(
+            ).prefetch_related(
+                'folkattendee_set',
+                'attendees',
+                Prefetch('places', queryset=Place.objects.select_related('address__locality__state')),
+            ).annotate(
                 householder_last_name=Subquery(attendee_subquery.values_list('last_name')[:1]),
                 householder_first_name=Subquery(attendee_subquery.values_list('first_name')[:1]),
                 householder_first_name2=Subquery(attendee_subquery.values_list('first_name2')[:1]),

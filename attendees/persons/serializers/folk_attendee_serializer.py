@@ -18,7 +18,12 @@ class FolkField(serializers.PrimaryKeyRelatedField):
         return False
 
     def to_representation(self, value):
-        return FolkSerializer(value, context=self.context).data
+        # One FolkSerializer for every row this field renders: building a ModelSerializer introspects the model
+        # each time, which cost more than rendering the folk once a list had a few dozen rows.
+        serializer = getattr(self, "_folk_serializer", None)
+        if serializer is None:
+            serializer = self._folk_serializer = FolkSerializer(context=self.context)
+        return serializer.to_representation(value)
 
 
 class FolkAttendeeSerializer(serializers.ModelSerializer):
