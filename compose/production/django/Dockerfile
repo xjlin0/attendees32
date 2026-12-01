@@ -104,6 +104,9 @@ RUN mkdir -p ${APP_HOME}/staticfiles \
     && chown -R django:django ${APP_HOME} \
     && chmod -R 777 ${APP_HOME}/staticfiles
 
+# allow git to read the mounted repo owned by a different uid, so the home page can show the commit sha
+RUN git config --system --add safe.directory /app
+
 USER django
 
 ENTRYPOINT ["/entrypoint"]
