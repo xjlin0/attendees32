@@ -8,6 +8,8 @@
     size: Letter;
     @bottom-center {
       content: counter(page);
+      vertical-align: top;
+      line-height: 1;
     }
   }
   /*@page :first {*/
@@ -17,13 +19,45 @@
   /*}*/
 }
 
+html.directory-report-page {
+  /* Pin root font size in px so browser font-size settings (e.g. Large 20px)
+     do not inflate rem units beyond the fixed Letter page height (10in = 960px). */
+  font-size: 16px;
+}
+
 .page-break {
   display: block;
   page-break-before: always;
 }
 
 div.family-container {
-  padding-top: 1rem;
+  padding-top: 0.75rem;
+}
+
+.family-directory-container {
+  /* Use fixed px units so browser font-size settings cannot inflate the Letter print layout. */
+  font-size: 16px;
+}
+
+.family-directory-container div.family-container {
+  /* Fixed height so that exactly 3 families always fit on one Letter page
+     (960px printable height minus the page header row). */
+  box-sizing: border-box;
+  padding-top: 12px;
+  height: 305px;
+  line-height: 1.4;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.family-directory-container div.attendee {
+  width: 120px;
+}
+
+.family-directory-container img.directory-photo-img {
+  width: 112px;
+  height: 120px;
 }
 
 div.family-title-container {
@@ -63,6 +97,9 @@ img.directory-photo-img {
   border: 1px;
   padding: 5px;
   width: 7rem;
+  height: 7.5rem;
+  object-fit: contain;
+  object-position: center;
 }
 
 .left, .right {
