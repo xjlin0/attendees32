@@ -8,6 +8,8 @@
     size: Letter;
     @bottom-center {
       content: counter(page);
+      vertical-align: top;
+      line-height: 1;
     }
   }
   /*@page :first {*/
