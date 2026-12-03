@@ -1,0 +1,19 @@
+{
+  "name": "attendees32-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The in-browser demo: attendees32 in a Linux machine (unkernel) that the visitor's browser resumes from a snapshot (docs/demo.md).",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build-vm.mjs",
+    "serve": "node scripts/serve.mjs",
+    "smoke": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "fzstd": "0.1.1",
+    "unkernel": "0.2.0-261126-fd204d3"
+  }
+}
