@@ -284,7 +284,15 @@ function show(manifest, persona) {
   $('who').textContent = persona.label;
 }
 
+/** On GitHub Pages (owner.github.io/repo/), link to the repository the site was built from, fork or not. */
+function sourceLink() {
+  const owner = location.hostname.match(/^([^.]+)\.github\.io$/)?.[1];
+  const repo = location.pathname.split('/').filter(Boolean)[0];
+  if (owner && repo) $('source').href = `https://github.com/${owner}/${repo}`;
+}
+
 async function main() {
+  sourceLink();
   try {
     status('Preparing');
     await controlled();
