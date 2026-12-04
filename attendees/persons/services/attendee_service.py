@@ -7,7 +7,7 @@ import pghistory
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.aggregates.general import StringAgg, JSONBAgg
 from django.db import models, transaction
-from django.db.models import Case, F, Func, Q, When, CharField, JSONField
+from django.db.models import Case, Exists, F, Func, OuterRef, Q, When, CharField, JSONField
 from django.db.models.functions import Cast, Coalesce, Substr
 from django.db.models.expressions import OrderBy, Value
 from django.http import Http404
@@ -254,7 +254,7 @@ class AttendeeService:
                 if isinstance(child, Q):
                     if refers(child):
                         return True
-                elif child[0].split("__")[0] in AttendeeService.DATAGRID_AGGREGATES:
+                elif isinstance(child, tuple) and child[0].split("__")[0] in AttendeeService.DATAGRID_AGGREGATES:
                     return True
             return False
 
@@ -292,12 +292,39 @@ class AttendeeService:
         return orderby_list
 
     @staticmethod
+    def _resolve_meet_slugs(meets, current_user):
+        if not meets:
+            return frozenset()
+        if isinstance(meets, (set, frozenset)):
+            return meets
+        return frozenset(
+            Meet.objects.filter(
+                id__in=meets,
+                assembly__division__organization=current_user.organization,
+            ).values_list("slug", flat=True)
+        )
+
+    @staticmethod
+    def _attending_meet_exists_q(lookup, value, negated=False):
+        # Use EXISTS instead of joining attendings/attendingmeet/meet directly so
+        # OR/AND filters do not create duplicate LEFT OUTER JOIN Cartesian products
+        # alongside with_datagrid_aggregates().
+        subquery = AttendingMeet.objects.filter(
+            attending__attendee_id=OuterRef("pk"),
+            finish__gte=datetime.now(timezone.utc),
+            is_removed=False,
+            **{lookup: value},
+        )
+        q = Q(Exists(subquery))
+        return ~q if negated else q
+
+    @staticmethod
     def filter_parser(filters_list, meets, current_user):
         """
         A recursive method return Q function based on multi-level filter conditions. When filtering
         for attendingmeet, it adds extra filters on attendingmeet__finish gte conditions.
         :param filters_list: a string of multi-level list of filter conditions
-        :param meets: optional meet ids
+        :param meets: optional meet ids (or pre-resolved set of meet slugs)
         :param current_user:
         :return: Q function, could be an empty Q()
         """
@@ -305,6 +332,7 @@ class AttendeeService:
         or_string = Q.OR.lower()
 
         if filters_list:
+            meet_slugs = AttendeeService._resolve_meet_slugs(meets, current_user)
             if and_string in filters_list and or_string in filters_list:
                 raise Exception(
                     "Can't process both 'or'/'and' at the same level! please wrap them in separated lists."
@@ -314,89 +342,66 @@ class AttendeeService:
                     "Can't process 'or'/'and' with Unary filter(!) at the same level, please wrap them in separated lists."
                 )
             elif '!' == filters_list[0]:   # currently only support one element for unary filter
-                return ~AttendeeService.filter_parser(filters_list[1], meets, current_user)
+                return ~AttendeeService.filter_parser(filters_list[1], meet_slugs, current_user)
             elif filters_list[1] == and_string:
                 and_list = [
                     element for element in filters_list if element != and_string
                 ]
                 and_query = AttendeeService.filter_parser(
-                    and_list[0], meets, current_user
+                    and_list[0], meet_slugs, current_user
                 )
                 for and_element in and_list[1:]:
                     and_query.add(
-                        AttendeeService.filter_parser(and_element, meets, current_user),
+                        AttendeeService.filter_parser(and_element, meet_slugs, current_user),
                         Q.AND,
                     )
                 return and_query
             elif filters_list[1] == or_string:
                 or_list = [element for element in filters_list if element != or_string]
                 or_query = AttendeeService.filter_parser(
-                    or_list[0], meets, current_user
+                    or_list[0], meet_slugs, current_user
                 )
                 for or_element in or_list[1:]:
                     or_query.add(
-                        AttendeeService.filter_parser(or_element, meets, current_user),
+                        AttendeeService.filter_parser(or_element, meet_slugs, current_user),
                         Q.OR,
                     )
                 return or_query
-            elif filters_list[1] == "=":
-                condition = {
-                    AttendeeService.field_convert(
-                        filters_list[0], meets, current_user
-                    ): filters_list[2],
-                }
-                if filters_list[0] == 'attendings__meets__slug' or (meets and Meet.objects.filter(id__in=meets, slug=filters_list[0], assembly__division__organization=current_user.organization).exists()):
-                    condition['attendings__attendingmeet__finish__gte'] = datetime.now(timezone.utc)
-                    condition['attendings__attendingmeet__is_removed'] = False
 
-                return Q(**condition)
-            elif filters_list[1] == "startswith":
-                condition = {
-                    AttendeeService.field_convert(
-                        filters_list[0], meets, current_user
-                    )
-                    + "__istartswith": filters_list[2]
+            field_name, operator, value = filters_list[0], filters_list[1], filters_list[2]
+            if field_name == "attendings__meets__slug":
+                if operator == "=":
+                    return AttendeeService._attending_meet_exists_q("meet__slug", value)
+                if operator == "<>":
+                    return AttendeeService._attending_meet_exists_q("meet__slug", value, negated=True)
+            elif field_name in meet_slugs:
+                meet_lookups = {
+                    "=": ("meet__display_name", False),
+                    "startswith": ("meet__display_name__istartswith", False),
+                    "endswith": ("meet__display_name__iendswith", False),
+                    "contains": ("meet__display_name__icontains", False),
+                    "notcontains": ("meet__display_name__icontains", True),
+                    "<>": ("meet__display_name", True),
                 }
-                if meets and Meet.objects.filter(id__in=meets, slug=filters_list[0], assembly__division__organization=current_user.organization).exists():
-                    condition['attendings__attendingmeet__finish__gte'] = datetime.now(timezone.utc)
-                return Q(**condition)
-            elif filters_list[1] == "endswith":
-                condition = {
-                    AttendeeService.field_convert(
-                        filters_list[0], meets, current_user
-                    )
-                    + "__iendswith": filters_list[2]
-                }
-                if meets and Meet.objects.filter(id__in=meets, slug=filters_list[0], assembly__division__organization=current_user.organization).exists():
-                    condition['attendings__attendingmeet__finish__gte'] = datetime.now(timezone.utc)
-                return Q(**condition)
-            elif filters_list[1] == "contains":
-                condition = {
-                    AttendeeService.field_convert(
-                        filters_list[0], meets, current_user
-                    )
-                    + "__icontains": filters_list[2]
-                }
-                if meets and Meet.objects.filter(id__in=meets, slug=filters_list[0], assembly__division__organization=current_user.organization).exists():
-                    condition['attendings__attendingmeet__finish__gte'] = datetime.now(timezone.utc)
-                return Q(**condition)
-            elif filters_list[1] == "notcontains":
-                return ~Q(
-                    **{
-                        AttendeeService.field_convert(
-                            filters_list[0], meets, current_user
-                        )
-                        + "__icontains": filters_list[2]
-                    }
-                )
-            elif filters_list[1] == "<>":
-                return ~Q(
-                    **{
-                        AttendeeService.field_convert(
-                            filters_list[0], meets, current_user
-                        ): filters_list[2]
-                    }
-                )
+                if operator in meet_lookups:
+                    lookup, negated = meet_lookups[operator]
+                    return AttendeeService._attending_meet_exists_q(lookup, value, negated=negated)
+
+            converted_field = AttendeeService.field_convert(
+                field_name, meet_slugs, current_user
+            )
+            if operator == "=":
+                return Q(**{converted_field: value})
+            elif operator == "startswith":
+                return Q(**{converted_field + "__istartswith": value})
+            elif operator == "endswith":
+                return Q(**{converted_field + "__iendswith": value})
+            elif operator == "contains":
+                return Q(**{converted_field + "__icontains": value})
+            elif operator == "notcontains":
+                return ~Q(**{converted_field + "__icontains": value})
+            elif operator == "<>":
+                return ~Q(**{converted_field: value})
         return Q()
 
     @staticmethod
@@ -409,11 +414,9 @@ class AttendeeService:
             "self_phone_numbers": "infos__contacts",
             "self_email_addresses": "infos__contacts",
         }
-        if meets:
-            for meet in Meet.objects.filter(
-                id__in=meets, assembly__division__organization=current_user.organization,
-            ):
-                field_converter[meet.slug] = "attendings__meets__display_name"
+        meet_slugs = AttendeeService._resolve_meet_slugs(meets, current_user)
+        if query_field in meet_slugs:
+            return "attendings__meets__display_name"
 
         return field_converter.get(query_field, query_field).replace(".", "__")
 
