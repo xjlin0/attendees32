@@ -1,0 +1,725 @@
+{
+ "about": "Requests the demo build makes before the snapshot (demo/scripts/build-vm.mjs), so a visitor's first ones are not the machine's first: the pages the demo's journeys open and the requests their scripts make, from a crawl of them. Paths are below DEMO_URL_PREFIX; ids are the golden congregation's, which are the same every build.",
+ "requests": [
+  {
+   "who": "golden_data_organizer",
+   "path": "/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendees/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/whereabouts/api/user_divisions/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_attendees/?meets=%5B%5D&skip=0&take=10&requireTotalCount=true",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendee/48013348-8c94-5883-b000-8f1d08cd4f50"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_attendee/48013348-8c94-5883-b000-8f1d08cd4f50/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_relations/?take=999&category_id=0&relative=true",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_relations/?take=999&category_id=25&relative=false",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=education",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=status",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_families/?categoryId=25",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=note",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_attendings/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_families/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assemblies/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&type=attendance",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_characters/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meet_teams/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_meets/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=education",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=status",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=note",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_attendingmeet/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/related_attendees/?take=30",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_familyattendees/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_familyattendees/?categoryId=25",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "48013348-8c94-5883-b000-8f1d08cd4f50"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendee/11113244-adb6-5df6-b8d6-363640654b2f"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_attendee/11113244-adb6-5df6-b8d6-363640654b2f/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_relations/?take=999&category_id=0&relative=true",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_relations/?take=999&category_id=25&relative=false",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=education",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_families/?categoryId=25",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=status",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&take=999&type=note",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_families/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assemblies/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/attendee_attendings/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_characters/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&type=attendance",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meet_teams/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=education",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_meets/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=status",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/categorized_pasts/?category__type=note",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_attendingmeet/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/related_attendees/?take=30",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_familyattendees/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/datagrid_data_familyattendees/?categoryId=25",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendingmeets/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_characters/?take=9999&grouping=assembly_name",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assemblies/?take=9999&searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_characters/?searchOperation=contains&searchValue=&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&type=attendance&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meet_teams/?searchOperation=contains&searchValue=&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?take=999&grouping=assembly_name&model=attendingmeet&start=2026-11-28T23%3A17%3A00.000Z&finish=2026-12-29T00%3A17%3A00.000Z",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?searchOperation=contains&searchValue=&model=attendingmeet",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/roster/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?take=999&start=2026-11-28T00%3A17%3A00.000Z&finish=2026-12-05T00%3A17%3A00.000Z&grouping=assembly_name&model=attendance",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/attendance_statistics/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/api/all_categories/?filter%5B%5D=id&filter%5B%5D=%3D&filter%5B%5D=9&type=attendance&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?take=999&grouping=assembly_name&model=attendance&start=2026-11-28T23%3A17%3A00.000Z&finish=2026-12-29T00%3A17%3A00.000Z",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/gatherings/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/whereabouts/api/content_type_models/?query=location",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?take=999&model=gathering&grouping=assembly_name&start=2026-11-28T23%3A17%3A00.000Z&finish=2026-12-29T00%3A17%3A00.000Z",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_meets/?model=gathering&take=999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/calendars/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_calendars/1/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_occurrences/?take=9999&start=&end=&calendar=1",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendingmeet_print_configuration/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_meets/?take=999&grouping=assembly_name&model=attendingmeet",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/directory_print_configuration/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendingmeet_report/?meet=d7c8Fd_cfcch_congregation_member&divisions=cfcch_children_ministry&divisions=cfcch_crossing_ministry&divisions=cfcch_chinese_ministry&divisions=cfcch_unspecified&divisions=cfcch_special_conference&divisions=cfcch_data_management&showPaused=true"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendingmeet_envelopes/?meet=d7c8Fd_cfcch_congregation_member&divisions=cfcch_children_ministry&divisions=cfcch_crossing_ministry&divisions=cfcch_chinese_ministry&divisions=cfcch_unspecified&divisions=cfcch_special_conference&divisions=cfcch_data_management"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/directory_report/?divisionSelector=0&divisionSelector=1&divisionSelector=2&divisionSelector=3&divisionSelector=5&divisionSelector=6"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/directory_preview/11113244-adb6-5df6-b8d6-363640654b2f"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/location_timeline/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_calendars/?take=9999&distinction=source",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/organization_occurrences/?take=9999&start=2026-11-29T06%3A00%3A00.000Z&end=2026-11-29T23%3A59%3A00.000Z",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/datagrid_user_organization_attendances/"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assemblies/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/occasions/api/user_assembly_meets/?take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/persons/attendee/new"
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/whereabouts/api/user_divisions/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "new"
+   }
+  },
+  {
+   "who": "golden_data_organizer",
+   "path": "/about/"
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/attendee/self"
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/datagrid_data_attendee/11113244-adb6-5df6-b8d6-363640654b2f/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/all_relations/?take=999&category_id=0&relative=true",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/attendee_families/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/user_assemblies/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/attendee_attendings/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/user_assembly_characters/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&type=attendance",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/organization_meet_teams/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/user_assembly_meets/?searchOperation=contains&searchValue=",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/datagrid_data_attendingmeet/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/related_attendees/?take=30",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/datagrid_data_familyattendees/?categoryId=0",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest",
+    "x-target-attendee-id": "11113244-adb6-5df6-b8d6-363640654b2f"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/datagrid_user_organization_attendances/"
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/user_assemblies/",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/organization_characters/?searchOperation=contains&searchValue=&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/persons/api/all_categories/?searchOperation=contains&searchValue=&type=attendance&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/organization_meet_teams/?searchOperation=contains&searchValue=&take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/organization_meets/?take=999&grouping=assembly_name&model=attendance&start=2026-11-28T23%3A17%3A00.000Z&finish=2026-12-29T00%3A17%3A00.000Z",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  },
+  {
+   "who": "golden_member",
+   "path": "/occasions/api/user_assembly_meets/?take=9999",
+   "headers": {
+    "x-requested-with": "XMLHttpRequest"
+   }
+  }
+ ]
+}

@@ -749,6 +749,7 @@ Attendees.dataAttendees = {
       meetColumns.push({
         caption: meet.display_name,
         dataField: meet.slug,
+        allowSearch: false,
         allowSorting: true,
         headerFilter: {
           dataSource: [

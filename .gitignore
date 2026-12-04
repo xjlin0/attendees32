@@ -363,3 +363,5 @@ backups/*
 attendees/static/js/bundles/
 attendees/static/css/bundles/
 
+# The in-browser demo's build output (demo/scripts/build-vm.mjs)
+/site/

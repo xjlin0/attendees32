@@ -1,3 +1,5 @@
+import os
+
 import private_storage.urls
 from django.conf import settings
 from django.conf.urls.static import static
@@ -8,19 +10,32 @@ from django.urls import include, path, re_path
 from django.views import defaults as default_views
 from django.views.generic import TemplateView
 from django.views.static import serve
-from git import Repo
 from rest_framework.authtoken.views import obtain_auth_token
 
 from attendees.utils.view_helpers import defensive_404_handler
 
 handler404 = "attendees.utils.view_helpers.defensive_404_handler"
 
-repo = Repo(settings.ROOT_DIR)
 
-try:
-    sha = repo.head.commit.hexsha[0:7] if repo.head.commit else "no sha"
-except ValueError:
-    sha = "no sha"
+def _repo_version():
+    """
+    Branch and commit of the checkout, for the home page. A deployment without one (the in-browser demo copies
+    the code without .git, and has no git binary) shows REPO_VERSION from the environment instead.
+    """
+    try:
+        from git import Repo
+
+        repo = Repo(settings.ROOT_DIR)
+    except Exception:  # no git binary (ImportError), or not a checkout
+        return os.environ.get("REPO_VERSION", "no repository")
+    try:
+        sha = repo.head.commit.hexsha[0:7] if repo.head.commit else "no sha"
+    except ValueError:
+        sha = "no sha"
+    return f'{"DETACHED_" if repo.head.is_detached else repo.active_branch.name}/{sha}'
+
+
+repo_version = _repo_version()
 
 def trigger_error(request):
     division_by_zero = 1 / 0
@@ -31,7 +46,7 @@ urlpatterns = [
     re_path(r"^static/(?P<path>.*)$", non_atomic_requests(serve), {"document_root": settings.STATIC_ROOT}),
     path(
         "",
-        kwargs={"repo_version": f'{"DETACHED_" if repo.head.is_detached else repo.active_branch.name}/{sha}'},
+        kwargs={"repo_version": repo_version},
         view=non_atomic_requests(TemplateView.as_view(template_name="pages/home.html")),
         name="home",
     ),
