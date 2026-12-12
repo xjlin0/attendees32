@@ -33,6 +33,7 @@ const CI_SEED_SPECS = [
   'attendingMeetReport.spec.ts',
   'directoryReport.spec.ts',
   'errorPages.spec.ts',
+  'gatheringsList.spec.ts',
   'neighbors.spec.ts',
   'rosterList.spec.ts',
   'rostersList.spec.ts',

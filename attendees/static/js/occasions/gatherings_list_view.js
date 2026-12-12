@@ -7,6 +7,7 @@ Attendees.gatherings = {
   filterMeetCheckbox: null,
   contentTypeEndpoint: '',
   contentTypeEndpoints: {},
+  currentEditingGathering: null,
   init: () => {
     console.log('static/js/occasions/gatherings_list_view.js');
     Attendees.utilities.clearGridStatesInSessionStorage(Attendees.utilities.datagridStorageKeys['gatheringsListView']); // remove saved search text without interfering column visibility
@@ -124,13 +125,126 @@ Attendees.gatherings = {
       Attendees.gatherings.gatheringsDatagrid.option('editing.allowUpdating', enabled);
       Attendees.gatherings.gatheringsDatagrid.option('editing.allowAdding', enabled);
       Attendees.gatherings.gatheringsDatagrid.option('editing.allowDeleting', enabled);
-      Attendees.gatherings.gatheringsDatagrid.option('editing.popup.onContentReady', e => e.component.option('toolbarItems[0].visible', enabled));
     }
-    if (enabled) {
-      Attendees.gatherings.generateGatheringsButton.option('disabled', !Attendees.gatherings.readyToGenerate());
-    } else {
-      Attendees.gatherings.generateGatheringsButton.option('disabled', !enabled);
+    if (Attendees.gatherings.generateGatheringsButton) {
+      if (enabled) {
+        Attendees.gatherings.generateGatheringsButton.option('disabled', !Attendees.gatherings.readyToGenerate());
+      } else {
+        Attendees.gatherings.generateGatheringsButton.option('disabled', !enabled);
+      }
     }
+  },
+
+  configurePopupToolbar: (popup) => {
+    const enabled = Boolean(Attendees.utilities.editingEnabled);
+    const gathering = Attendees.gatherings.currentEditingGathering;
+    const hasExistingGathering = Boolean(gathering && gathering.id);
+    const items = (popup.option('toolbarItems') || []).slice();
+
+    const upsertButtonConfig = {
+      name: 'upsertAttendances',
+      toolbar: 'bottom',
+      location: 'after',
+      widget: 'dxButton',
+      visible: hasExistingGathering,
+      options: {
+        text: 'Upsert Attendances',
+        type: 'default',
+        stylingMode: 'contained',
+        disabled: !enabled,
+        hint: enabled
+          ? 'Upsert attendances for all active attendees of this gathering'
+          : 'Enable Editing mode to upsert attendances',
+        elementAttr: {
+          class: 'upsert-attendances-btn',
+        },
+        onClick: (btnEvent) => {
+          Attendees.gatherings.upsertAttendances(btnEvent.component);
+        },
+      },
+    };
+
+    const existingIdx = items.findIndex((item) => item && item.name === 'upsertAttendances');
+    if (existingIdx === -1) {
+      const saveIdx = items.findIndex(
+        (item) => item && item.options && item.options.text === 'Save'
+      );
+      if (saveIdx >= 0) {
+        items[saveIdx] = { ...items[saveIdx], visible: enabled };
+        items.splice(saveIdx, 0, upsertButtonConfig);
+      } else {
+        items.unshift(upsertButtonConfig);
+      }
+      popup.option('toolbarItems', items);
+      return;
+    }
+
+    const updatedItems = items.map((item) => {
+      if (item && item.name === 'upsertAttendances') {
+        return upsertButtonConfig;
+      }
+      if (item && item.options && item.options.text === 'Save') {
+        return { ...item, visible: enabled };
+      }
+      return item;
+    });
+    popup.option('toolbarItems', updatedItems);
+  },
+
+  upsertAttendances: (buttonComponent) => {
+    const gathering = Attendees.gatherings.currentEditingGathering;
+    if (!Attendees.utilities.editingEnabled || !gathering || !gathering.id) {
+      return;
+    }
+    const label = gathering.gathering_label || gathering.display_name || `Gathering #${gathering.id}`;
+    if (!confirm(`Are you sure to upsert all attendances for "${label}"?`)) {
+      return;
+    }
+    if (buttonComponent) {
+      buttonComponent.option('disabled', true);
+    }
+    return $.ajax({
+      url: $('form.filters-dxform').data('gatherings-endpoint') + gathering.id + '/generate_attendances/',
+      method: 'POST',
+      dataType: 'json',
+      contentType: 'application/json; charset=utf-8',
+      success: (result) => {
+        const created = result.number_created || 0;
+        const existing = result.existing_count || 0;
+        DevExpress.ui.notify(
+          {
+            message: `Processed attendances: ${created} created, ${existing} already existed.`,
+            position: {
+              my: 'center',
+              at: 'center',
+              of: window,
+            },
+          },
+          'success',
+          3500
+        );
+      },
+      error: (xhr) => {
+        const detail = (xhr && xhr.responseJSON && xhr.responseJSON.detail) || (xhr && xhr.responseText) || 'Unknown error';
+        DevExpress.ui.notify(
+          {
+            message: 'Upsert attendances failed: ' + detail,
+            position: {
+              my: 'center',
+              at: 'center',
+              of: window,
+            },
+          },
+          'error',
+          5000
+        );
+      },
+      complete: () => {
+        if (buttonComponent) {
+          buttonComponent.option('disabled', !Attendees.utilities.editingEnabled);
+        }
+      },
+    });
   },
 
   readyToGenerate: () => {
@@ -591,7 +705,7 @@ Attendees.gatherings = {
       popup: {
         showTitle: true,
         title: 'gatheringEditingArgs',
-        onContentReady: e => e.component.option('toolbarItems[0].visible', false),
+        onShowing: e => Attendees.gatherings.configurePopupToolbar(e.component),
       },
       form: {
         colCount: 2,
@@ -640,6 +754,7 @@ Attendees.gatherings = {
         }
     },
     onInitNewRow: (rowData) => {
+      Attendees.gatherings.currentEditingGathering = null;
       Attendees.gatherings.gatheringsDatagrid.option('editing.popup.title', 'Adding Gathering');
       const selectedMeetSlugs = Attendees.gatherings.filtersForm.getEditor('meets').option('value');
       if (selectedMeetSlugs && selectedMeetSlugs.length ===1) {
@@ -651,6 +766,7 @@ Attendees.gatherings = {
       const grid = e.component;
       grid.beginUpdate();
 
+      Attendees.gatherings.currentEditingGathering = (e.data && typeof e.data === 'object') ? e.data : null;
       if (e.data && typeof e.data === 'object') {
         Attendees.gatherings.contentTypeEndpoint = Attendees.gatherings.contentTypeEndpoints[e.data['site_type']];
         const prefix = Attendees.utilities.editingEnabled ? 'Editing: ' : 'Viewing: ';

@@ -523,6 +523,60 @@ class AttendanceService:
         return attendance
 
     @staticmethod
+    def create_attendances_for_gathering(user, gathering):
+        """
+        Idempotently create attendances for all active AttendingMeets of a single gathering
+        by delegating each new record to AttendanceService.create_or_update_attendance().
+        """
+        meet = gathering.meet
+        meet_attendance_infos = (
+            meet.infos.get("attendance", {})
+            if isinstance(meet.infos, dict)
+            else {}
+        )
+        attending_meets = AttendingMeet.objects.filter(
+            meet=meet,
+            finish__gte=gathering.start,
+            start__lte=gathering.finish,
+            attending__is_removed=False,
+            attending__attendee__is_removed=False,
+        ).select_related("attending")
+
+        existing_attending_ids = set(
+            Attendance.objects.filter(
+                gathering=gathering,
+                is_removed=False,
+            ).values_list("attending_id", flat=True)
+        )
+
+        number_created = 0
+        existing_count = 0
+        for attendingmeet in attending_meets:
+            if attendingmeet.attending_id in existing_attending_ids:
+                existing_count += 1
+                continue
+            AttendanceService.create_or_update_attendance(
+                user,
+                {
+                    "gathering": gathering.id,
+                    "attending": attendingmeet.attending_id,
+                    "character": attendingmeet.character_id,
+                    "team": attendingmeet.team_id,
+                    "category": Attendee.SCHEDULED_CATEGORY,
+                    "infos": dict(meet_attendance_infos),
+                },
+            )
+            existing_attending_ids.add(attendingmeet.attending_id)
+            number_created += 1
+
+        return {
+            "success": True,
+            "gathering_id": gathering.id,
+            "number_created": number_created,
+            "existing_count": existing_count,
+        }
+
+    @staticmethod
     def extend_attending_meet_if_needed(attendance):
         """
         Extends AttendingMeet finish date using meet.infos['default_attendingmeet_in_weeks'] (default 53 weeks)
