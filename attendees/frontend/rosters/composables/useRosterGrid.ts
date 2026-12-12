@@ -24,6 +24,15 @@ import notify from 'devextreme/ui/notify';
 import { exportDataGrid } from 'devextreme/excel_exporter';
 
 export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendanceLogic, attendingMeetsEditor, onResetCallback) {
+    const MOBILE_BREAKPOINT = 768;
+    const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT;
+    const getAttendeeDefaultWidth = () => {
+      if (isMobileViewport()) {
+        return filterData && filterData.showPhotos ? 165 : 130;
+      }
+      return 220;
+    };
+
     const formatDate = (dateString) => {
       if (!dateString) return '';
       const d = new Date(dateString);
@@ -890,14 +899,15 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
 
       if (colsChanged) {
         clearColumnHighlight();
+        const isMobile = isMobileViewport();
         const columns = [
           {
             dataField: 'attendee_name',
             caption: 'Attendee',
             fixed: true,
             fixedPosition: 'left',
-            width: 220,
-            minWidth: 200,
+            width: getAttendeeDefaultWidth(),
+            minWidth: 90,
             cellTemplate: attendeeCellTemplate,
             allowSorting: true,
             allowHiding: false
@@ -907,7 +917,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             caption: 'Grade',
             visible: resolveGradeVisible(filterData.meets),
             allowHiding: true,
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 85,
             cellTemplate: gradeCellTemplate,
@@ -916,7 +926,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
           {
             dataField: 'team__display_name',
             caption: 'Team',
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 80,
             cellTemplate: teamCellTemplate,
@@ -928,7 +938,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             caption: 'Character',
             visible: false,
             allowHiding: true,
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 140,
             cellTemplate: characterCellTemplate,
@@ -945,7 +955,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
           {
             dataField: 'total_attendances',
             caption: 'Attendances',
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 100,
             alignment: 'center',
@@ -1040,7 +1050,11 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             }
             const width = gridInstanceRef.value.columnOption(col.dataField, 'width');
             if (width !== undefined && width !== null && !(col.dataField === 'team__display_name' && width > 100)) {
-              col.width = width;
+              if (isMobile && col.dataField === 'attendee_name' && width > 180) {
+                col.width = getAttendeeDefaultWidth();
+              } else {
+                col.width = width;
+              }
             }
           }
         });
@@ -1320,7 +1334,42 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
       });
     };
 
+    const applyResponsiveColumnLayout = () => {
+      if (!gridInstanceRef.value) return;
+      const isMobile = isMobileViewport();
+      const secondaryFixedFields = ['grade', 'team__display_name', 'character__display_name', 'total_attendances'];
+      gridInstanceRef.value.beginUpdate();
+      secondaryFixedFields.forEach((field) => {
+        if (gridInstanceRef.value.columnOption(field) !== undefined) {
+          gridInstanceRef.value.columnOption(field, 'fixed', !isMobile);
+        }
+      });
+      const currentAttendeeWidth = gridInstanceRef.value.columnOption('attendee_name', 'width');
+      if (isMobile && (!currentAttendeeWidth || currentAttendeeWidth > 180)) {
+        gridInstanceRef.value.columnOption('attendee_name', 'width', getAttendeeDefaultWidth());
+      } else if (!isMobile && currentAttendeeWidth && currentAttendeeWidth <= 140) {
+        gridInstanceRef.value.columnOption('attendee_name', 'width', 220);
+      }
+      gridInstanceRef.value.option('searchPanel.width', isMobile ? 180 : 250);
+      gridInstanceRef.value.endUpdate();
+    };
+
+    let lastIsMobile = isMobileViewport();
+    let resizeTimer = null;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        const nowIsMobile = isMobileViewport();
+        if (nowIsMobile === lastIsMobile) return;
+        lastIsMobile = nowIsMobile;
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          applyResponsiveColumnLayout();
+        }, 150);
+      });
+    }
+
     const initDataGrid = (dataGridEl) => {
+      const isMobile = isMobileViewport();
       gridInstanceRef.value = new DevExpress.ui.dxDataGrid(dataGridEl, {
         dataSource: [],
         repaintChangesOnly: true,
@@ -1330,6 +1379,13 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
         columnResizingMode: 'widget',
         columnAutoWidth: true,
         hoverStateEnabled: true,
+        scrolling: {
+          mode: 'standard',
+          useNative: 'auto',
+          scrollByContent: true,
+          scrollByThumb: true,
+          showScrollbar: 'always',
+        },
         noDataText: "No data found. Please select a meet to load.",
         remoteOperations: {
           paging: true,
@@ -1451,8 +1507,8 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             caption: 'Attendee',
             fixed: true,
             fixedPosition: 'left',
-            width: 220,
-            minWidth: 200,
+            width: getAttendeeDefaultWidth(),
+            minWidth: 90,
             cellTemplate: attendeeCellTemplate,
             allowSorting: true,
             allowHiding: false
@@ -1462,7 +1518,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             caption: 'Grade',
             visible: resolveGradeVisible(filterData.meets),
             allowHiding: true,
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 85,
             cellTemplate: gradeCellTemplate,
@@ -1471,7 +1527,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
           {
             dataField: 'team__display_name',
             caption: 'Team',
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 80,
             cellTemplate: teamCellTemplate,
@@ -1483,7 +1539,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
             caption: 'Character',
             visible: false,
             allowHiding: true,
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 140,
             cellTemplate: characterCellTemplate,
@@ -1500,7 +1556,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
           {
             dataField: 'total_attendances',
             caption: 'Attendances',
-            fixed: true,
+            fixed: !isMobile,
             fixedPosition: 'left',
             width: 100,
             alignment: 'center',
@@ -1519,7 +1575,7 @@ export function useRosterGrid(endpoints, filterData, gridInstanceRef, attendance
         },
         searchPanel: {
           visible: true,
-          width: 250,
+          width: isMobile ? 180 : 250,
           placeholder: 'Search name, contacts, team, character...',
         },
         columnChooser: {
