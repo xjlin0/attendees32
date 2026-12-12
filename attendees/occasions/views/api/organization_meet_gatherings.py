@@ -2,15 +2,17 @@ import time
 
 from django.db.models import Q
 from django.db.models.aggregates import Count
-from rest_framework import viewsets
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.utils import json
 
 from attendees.occasions.models import Gathering
 from attendees.occasions.serializers import GatheringSerializer
-from attendees.occasions.services import GatheringService
+from attendees.occasions.services import AttendanceService, GatheringService
 from attendees.persons.models import Utility
+from attendees.users.models import Menu
 
 
 class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
@@ -116,6 +118,26 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )
+
+    @action(detail=True, methods=["post"])
+    def generate_attendances(self, request, pk=None):
+        can_write = (
+            request.user.is_superuser
+            or Menu.objects.filter(
+                auth_groups__in=request.user.groups.all(),
+                url_name="gatherings_list_view",
+                menuauthgroup__write=True,
+                is_removed=False,
+            ).exists()
+        )
+        if not can_write:
+            return Response(
+                {"detail": "You do not have permission to generate attendances for gatherings."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        gathering = self.get_object()
+        result = AttendanceService.create_attendances_for_gathering(request.user, gathering)
+        return Response(result, status=status.HTTP_200_OK)
 
 
 api_organization_meet_gatherings_viewset = ApiOrganizationMeetGatheringsViewSet

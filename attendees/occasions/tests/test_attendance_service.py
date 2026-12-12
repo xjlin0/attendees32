@@ -325,3 +325,24 @@ class TestAttendanceService:
         assert created_am.meet == meet2
         assert created_am.character == self.character
         assert created_am.finish >= gathering2.finish
+
+    def test_create_attendances_for_gathering_creates_missing_idempotently(self):
+        self.attendance.delete()
+        self.gathering.infos = {"generate_attendance": False}
+        self.gathering.save()
+
+        first = AttendanceService.create_attendances_for_gathering(self.user, self.gathering)
+        assert first["success"] is True
+        assert first["gathering_id"] == self.gathering.id
+        assert first["number_created"] == 1
+        assert first["existing_count"] == 0
+        assert Attendance.objects.filter(
+            gathering=self.gathering,
+            attending=self.attending,
+            is_removed=False,
+        ).exists()
+
+        second = AttendanceService.create_attendances_for_gathering(self.user, self.gathering)
+        assert second["success"] is True
+        assert second["number_created"] == 0
+        assert second["existing_count"] == 1
