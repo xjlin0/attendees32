@@ -5,11 +5,12 @@ from django.conf import settings
 from django.db.models import F, Q, CharField, Value, When, Case, Count
 from django.db.models.functions import Concat, Trim
 from django.contrib.postgres.aggregates.general import StringAgg
-from rest_framework.utils import json
+from rest_framework.utils import json, serializers
 from attendees.occasions.models import Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Utility
 from attendees.persons.services import AttendeeService
-
+from attendees.occasions.services import GatheringService
+from attendees.occasions.serializers import AttendanceEtcSerializer
 
 class AttendanceService:
     @staticmethod
@@ -443,9 +444,6 @@ class AttendanceService:
         Creates or updates an Attendance record.
         If gathering is missing or null, finds or creates the gathering first using GatheringService.
         """
-        from rest_framework import serializers
-        from attendees.occasions.serializers import AttendanceEtcSerializer
-        from attendees.occasions.services import GatheringService
 
         data_dict = data.copy() if hasattr(data, 'copy') else dict(data)
         gathering_id = data_dict.get('gathering')
@@ -465,7 +463,6 @@ class AttendanceService:
         if not gathering_id:
             meet = data_dict.get('meet')
             if not meet and data_dict.get('attending'):
-                from attendees.persons.models import AttendingMeet
                 attending_meet = AttendingMeet.objects.filter(
                     attending_id=data_dict.get('attending'),
                     is_removed=False,
