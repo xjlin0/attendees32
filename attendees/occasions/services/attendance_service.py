@@ -5,8 +5,7 @@ from django.conf import settings
 from django.db.models import F, Q, CharField, Value, When, Case, Count
 from django.db.models.functions import Concat, Trim
 from django.contrib.postgres.aggregates.general import StringAgg
-from rest_framework import serializers
-from rest_framework.utils import json
+from rest_framework.utils import json, serializers
 from attendees.occasions.models import Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Utility
 from attendees.persons.services import AttendeeService
