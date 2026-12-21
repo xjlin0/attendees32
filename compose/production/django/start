@@ -5,7 +5,7 @@ set -o pipefail
 set -o nounset
 
 
-python /app/manage.py collectstatic --noinput
+python /app/manage.py collectstatic --noinput --clear --ignore "*.map"
 
 compress_enabled() {
 python << END
