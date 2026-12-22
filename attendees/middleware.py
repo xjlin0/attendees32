@@ -21,6 +21,8 @@ class Early404Middleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if not settings.DEBUG and request.path_info.lower().endswith(".map"):
+            return HttpResponseNotFound(render_to_string("404_light.html", request=None))
         try:
             resolve(request.path_info)
         except Resolver404:

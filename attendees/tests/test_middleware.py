@@ -1,8 +1,15 @@
 import pytest
 import pytz
 from django.utils import timezone
+from django.middleware.common import BrokenLinkEmailsMiddleware
 from django.test import RequestFactory
-from attendees.middleware import EarlyApiAuthMiddleware, TimezoneMiddleware, XForwardedForMiddleware
+from attendees.middleware import (
+    Early404Middleware,
+    EarlyApiAuthMiddleware,
+    TimezoneMiddleware,
+    XForwardedForMiddleware,
+)
+from attendees.utils.staticfiles import NoSourceMapCompressedManifestStaticFilesStorage
 
 class TestTimezoneMiddleware:
     def test_timezone_middleware_with_cookie(self):
@@ -127,4 +134,68 @@ class TestApiRefusalNeedsNoDatabase:
     def test_a_null_token_is_refused_without_a_query(self, client):
         response = client.get("/persons/api/attendee_attendings/", HTTP_AUTHORIZATION="Token null")
         assert response.status_code == 403
+
+
+class TestEarly404AndSourceMapProtection:
+    @pytest.mark.parametrize("path", [
+        "/static/bootstrap/bootstrap.bundle.min.js.map",
+        "/static/bootstrap/bootstrap.min.css.MAP",
+        "/anything.js.map",
+    ])
+    def test_map_requests_return_404_when_debug_is_false(self, settings, path):
+        settings.DEBUG = False
+        called = False
+
+        def get_response(request):
+            nonlocal called
+            called = True
+            return "passed through"
+
+        request = RequestFactory().get(path)
+        response = Early404Middleware(get_response)(request)
+        assert response.status_code == 404
+        assert not called
+
+    def test_map_requests_pass_through_when_debug_is_true(self, settings):
+        settings.DEBUG = True
+        request = RequestFactory().get("/static/bootstrap/bootstrap.bundle.min.js.map")
+        response = Early404Middleware(lambda r: "passed through")(request)
+        assert response == "passed through"
+
+    def test_map_request_needs_no_database_when_debug_is_false(self, settings, client):
+        settings.DEBUG = False
+        response = client.get("/static/bootstrap/bootstrap.bundle.min.js.map")
+        assert response.status_code == 404
+
+    @pytest.mark.parametrize("path", [
+        "/static/bootstrap/bootstrap.bundle.min.js.map",
+        "/static/bootstrap/src/popover",
+        "/static/bootstrap/dom/event-handler",
+        "/static/bootstrap/util/index",
+        "/static/dom/selector-engine",
+        "/static/util/backdrop",
+        "/favicon.ico",
+        "/robots.txt",
+    ])
+    def test_ignorable_404_urls_suppress_broken_link_emails(self, path):
+        middleware = BrokenLinkEmailsMiddleware(lambda r: None)
+        assert middleware.is_ignorable_request(
+            RequestFactory().get(path), path, "attendees.example.org", "https://attendees.example.org/"
+        )
+
+    def test_real_page_404_is_not_ignored(self):
+        middleware = BrokenLinkEmailsMiddleware(lambda r: None)
+        assert not middleware.is_ignorable_request(
+            RequestFactory().get("/occasions/nonexistent-page/"),
+            "/occasions/nonexistent-page/",
+            "attendees.example.org",
+            "https://attendees.example.org/",
+        )
+
+    def test_no_source_map_storage_skips_source_mapping_url_patterns(self):
+        all_patterns = str(NoSourceMapCompressedManifestStaticFilesStorage.patterns)
+        assert "sourceMappingURL" not in all_patterns
+        assert "url(" in all_patterns
+        assert "@import" in all_patterns
+
 

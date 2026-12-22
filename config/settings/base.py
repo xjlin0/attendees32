@@ -1,6 +1,7 @@
 """
 Base settings to build other settings files upon.
 """
+import re
 from pathlib import Path
 import environ
 
@@ -160,6 +161,14 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "pghistory.middleware.HistoryMiddleware",
     "attendees.middleware.TimezoneMiddleware",
+]
+
+IGNORABLE_404_URLS = [
+    re.compile(r"\.map$"),
+    re.compile(r"^/static/bootstrap/(?:src|dom|util)/"),
+    re.compile(r"^/static/(?:dom|util)/"),
+    re.compile(r"^/favicon\.ico$"),
+    re.compile(r"^/robots\.txt$"),
 ]
 
 # STATIC
