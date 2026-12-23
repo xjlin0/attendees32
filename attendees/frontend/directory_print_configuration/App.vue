@@ -26,6 +26,7 @@
       id="directory-print-configuration"
       :action="dataset.pdfUrl"
       name="directoryPrintConfiguration"
+      @change="keep"
       @submit.prevent="generate"
     >
       <div class="row mb-3">
@@ -52,9 +53,10 @@
         <div class="col-sm-10">
           <input
             id="page-breaks-before-index"
-            v-model="values.pageBreaksBeforeIndex"
+            :value="values.pageBreaksBeforeIndex"
             required
             name="pageBreaksBeforeIndex"
+            @input="values.pageBreaksBeforeIndex = ($event.target as HTMLInputElement).value"
             type="number"
             placeholder="number of page breaks to be inserted for page number matching"
             class="form-control"
@@ -88,9 +90,10 @@
         <div class="col-sm-10">
           <input
             id="index-row-per-page"
-            v-model="values.indexRowPerPage"
+            :value="values.indexRowPerPage"
             required
             name="indexRowPerPage"
+            @input="values.indexRowPerPage = ($event.target as HTMLInputElement).value"
             type="number"
             placeholder="26"
             class="form-control"
@@ -141,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { isBackNavigation, useBackNavigation } from '../shared/useBackNavigation';
 import { defaultValues, keepValues, keptValues, type Division } from './directoryForm';
 
@@ -155,9 +158,14 @@ const values = reactive({
 });
 const submitting = ref(false);
 
-watch(values, keepValues, { deep: true });
+// Saved when an answer is committed rather than on every keystroke: Safari throws after
+// 100 history.replaceState calls in a few seconds, which holding one key down exceeds.
+const keep = () => keepValues(values);
+onMounted(() => window.addEventListener('pagehide', keep));
+onBeforeUnmount(() => window.removeEventListener('pagehide', keep));
 
 const generate = (event: Event) => {
+  keep();
   if (window.confirm('Do you want to see the directory for print? (This will take 2 minutes.)')) {
     const form = event.target as HTMLFormElement;
     const query = new URLSearchParams(new FormData(form) as any);

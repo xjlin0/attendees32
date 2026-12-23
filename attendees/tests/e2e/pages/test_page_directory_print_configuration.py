@@ -17,3 +17,15 @@ class TestDirectoryPrintConfiguration:
         assert 'id="directory-divisions"' in body
         assert "js/bundles/directory_print_configuration.bundle.js" in body
         assert 'data-can-print="true"' in body
+
+    def test_without_a_directory_meet_the_page_is_told_not_to_offer_printing(self, golden, login):
+        client = login("golden_data_organizer")
+        response = client.get("/persons/directory_print_configuration/")
+        organization = response.wsgi_request.user.organization
+        del organization.infos["settings"]["default_directory_meet"]
+        organization.save()
+
+        response = client.get("/persons/directory_print_configuration/")
+
+        assert response.status_code == 200
+        assert 'data-can-print="false"' in response.content.decode()
