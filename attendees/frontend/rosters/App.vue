@@ -1,189 +1,112 @@
 <template>
-  <div class="rosters-container">
-    <div class="d-flex justify-content-between mb-3 align-items-center">
-      <div class="d-flex">
-        <h3>Rosters Table</h3>
-      </div>
-      <div v-if="endpoints.userCanWrite" class="d-flex">
-        <a
-          style="padding: 5px; text-decoration: none; height: 1.6rem;"
-          role="button"
-          class="btn btn-outline-success btn-sm add-attendee"
-          title="add a new attendee"
-          aria-label="+ Attendee"
-          @click.prevent="openAddAttendee"
-        >
-          <span class="fas fa-user-plus" aria-hidden="true"></span>
-          Attendee
-        </a>
-      </div>
-      <div v-else id="user-cannot-write">
-        Editing forbidden
-      </div>
+  <div class="d-flex justify-content-between mb-3 align-items-center">
+    <div class="d-flex">
+      <h3>Rosters Table</h3>
     </div>
-
-    <!-- DevExtreme Filters Form Container -->
-    <div id="rosters-filter-form-container" ref="filterFormRef"></div>
-
-    <!-- DevExtreme DataGrid Container -->
-    <div id="rosters-datagrid-container" ref="dataGridRef" class="mt-3"></div>
-
-    <!-- Add Attendee Modal (Vue 3 SFC) -->
-    <AddAttendeeModal
-      ref="addAttendeeModalRef"
-      :endpoints="endpoints"
-      :filter-data="filterData"
-      :grid-instance-ref="gridInstanceRef"
-      :load-data="loadData"
-      :get-highlighted-gathering="getHighlightedGathering"
-      :highlight-gathering-column="highlightGatheringColumn"
-      :set-last-newcomer="setLastNewcomer"
-      :locate-attendee-in-grid="locateAttendeeInGrid"
-    />
+    <div v-if="endpoints.userCanWrite" class="d-flex">
+      <a
+        style="padding: 5px; text-decoration: none; height: 1.6rem;"
+        role="button"
+        class="btn btn-outline-success btn-sm add-attendee"
+        title="add a new attendee"
+        aria-label="+ Attendee"
+        @click.prevent="addAttendeeModal?.open()"
+      >
+        <span class="fas fa-user-plus" aria-hidden="true"></span>
+        Attendee
+      </a>
+    </div>
+    <div v-else id="user-cannot-write">
+      Editing forbidden
+    </div>
   </div>
+
+  <RostersFilterForm
+    ref="filterForm"
+    :endpoints="endpoints"
+    :filter-data="filterData"
+    @meets-changed="(selected) => grid?.onMeetsChanged(selected)"
+    @reload="loadData()"
+    @repaint="grid?.repaint()"
+  />
+
+  <RostersGrid
+    ref="grid"
+    :endpoints="endpoints"
+    :filter-data="filterData"
+    @open-enrollment="(row) => enrollmentDialog?.open(row)"
+    @signature="(request) => signaturePopup?.open(request)"
+    @reset-filters="resetFilters"
+  />
+
+  <AddAttendeeModal
+    ref="addAttendeeModal"
+    :endpoints="endpoints"
+    :filter-data="filterData"
+    :load-data="loadData"
+    :get-highlighted-gathering="() => grid?.getHighlightedGathering()"
+    :set-last-newcomer="(info) => grid?.setLastNewcomer(info)"
+    :locate-attendee-in-grid="(attendee) => grid?.locateAttendeeInGrid(attendee)"
+  />
+
+  <SignaturePopup ref="signaturePopup" />
+
+  <AttendingMeetsPopup
+    ref="enrollmentDialog"
+    :endpoints="endpoints"
+    :filter-data="filterData"
+    @row-changed="(row) => grid?.refreshRow(row)"
+    @saved="loadData"
+    @search="(name) => grid?.searchByText(name)"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
-import { FilterState } from './types';
-import { addYears, MAX_DATE_RANGE_YEARS } from './composables/useLookups';
-import { useEndpoints } from './composables/useEndpoints';
-import { useAttendanceLogic } from './composables/useAttendanceLogic';
-import { useAttendingMeetsEditor } from './composables/useAttendingMeetsEditor';
-import { useRosterGrid } from './composables/useRosterGrid';
-import { useRosterFilter } from './composables/useRosterFilter';
-import { useSmartPolling } from './composables/useSmartPolling';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import AddAttendeeModal from './components/AddAttendeeModal.vue';
+import AttendingMeetsPopup from './components/AttendingMeetsPopup.vue';
+import RostersFilterForm from './components/RostersFilterForm.vue';
+import RostersGrid from './components/RostersGrid.vue';
+import SignaturePopup from './components/SignaturePopup.vue';
+import { endpointsFromDataset } from './composables/useEndpoints';
+import { initialFilter } from './composables/rosterFilter';
+import { loadGradeConverter } from './composables/useLookups';
+import { useSmartPolling } from './composables/useSmartPolling';
+import { FilterState } from './types';
 
-console.log('Attendees App.vue (Vue 3 SFC) loaded!');
+const props = defineProps<{ dataset: Record<string, string> }>();
 
-if ((window as any).Attendees?.utilities?.clearGridStatesInSessionStorage) {
-  (window as any).Attendees.utilities.clearGridStatesInSessionStorage(
-    (window as any).Attendees.utilities.datagridStorageKeys?.['rostersListView']
-  );
-}
+const utilities = (window as any).Attendees.utilities;
+utilities.clearGridStatesInSessionStorage(utilities.datagridStorageKeys.rostersListView);
 
-const storageOptsKey = (window as any).Attendees?.utilities?.datagridStorageKeys?.['rostersListViewOpts'];
-const storedMeets = (window as any).Attendees?.utilities?.accessItemFromSessionStorage(storageOptsKey, 'selectedMeetSlugs');
-const storedFrom = (window as any).Attendees?.utilities?.accessItemFromSessionStorage(storageOptsKey, 'filterFromString');
-const storedTill = (window as any).Attendees?.utilities?.accessItemFromSessionStorage(storageOptsKey, 'filterTillString');
-const storedShowPhotos = (window as any).Attendees?.utilities?.accessItemFromSessionStorage(storageOptsKey, 'showPhotos');
-const storedShowSiblings = (window as any).Attendees?.utilities?.accessItemFromSessionStorage(storageOptsKey, 'showSiblings');
+const endpoints = endpointsFromDataset(props.dataset);
+loadGradeConverter();
 
-const defaultStartDate = new Date(new Date().setMonth(new Date().getMonth() - 3));
-const defaultEndDate = new Date(new Date().setMonth(new Date().getMonth() + 1));
-let initialStart = defaultStartDate;
-if (storedFrom) {
-  const d = new Date(storedFrom);
-  if (!isNaN(d.getTime())) initialStart = d;
-}
-let initialEnd = defaultEndDate;
-if (storedTill) {
-  const d = new Date(storedTill);
-  if (!isNaN(d.getTime())) initialEnd = d;
-}
-
-if (initialStart && initialEnd) {
-  const maxAllowedEnd = addYears(initialStart, MAX_DATE_RANGE_YEARS);
-  if (maxAllowedEnd && initialEnd > maxAllowedEnd) {
-    initialEnd = maxAllowedEnd;
-  }
-}
-
-// DOM Refs
-const filterFormRef = ref<HTMLElement | null>(null);
-const dataGridRef = ref<HTMLElement | null>(null);
-const gridInstanceRef = ref<any>(null);
-
-// Global App State
-const filterData = reactive<FilterState>({
-  meets: Array.isArray(storedMeets) ? storedMeets : [],
-  startDate: initialStart,
-  endDate: initialEnd,
-  showPhotos: storedShowPhotos === true || storedShowPhotos === 'true',
-  showSiblings: storedShowSiblings === undefined || storedShowSiblings === null ? true : (storedShowSiblings === true || storedShowSiblings === 'true')
-});
-
-// Composables Hookup
-const { endpoints, initEndpoints } = useEndpoints();
-initEndpoints();
-
-const attendanceLogic = useAttendanceLogic(endpoints, gridInstanceRef);
-const reloadDataRef: { current: ((targetAttendeeId?: any) => Promise<any> | void) | null } = { current: null };
-
-const attendingMeetsEditor = useAttendingMeetsEditor(
-  endpoints,
-  gridInstanceRef,
-  filterData,
-  (targetAttendeeId) => {
-    if (reloadDataRef.current) {
-      return reloadDataRef.current(targetAttendeeId);
-    }
-  }
+const filterData = reactive<FilterState>(
+  initialFilter((key) => utilities.accessItemFromSessionStorage(utilities.datagridStorageKeys.rostersListViewOpts, key)),
 );
 
-const resetFiltersRef: { current: (() => void) | null } = { current: null };
+const filterForm = ref<InstanceType<typeof RostersFilterForm> | null>(null);
+const grid = ref<InstanceType<typeof RostersGrid> | null>(null);
+const addAttendeeModal = ref<InstanceType<typeof AddAttendeeModal> | null>(null);
+const signaturePopup = ref<InstanceType<typeof SignaturePopup> | null>(null);
+const enrollmentDialog = ref<InstanceType<typeof AttendingMeetsPopup> | null>(null);
 
-const {
-  initDataGrid,
-  loadData,
-  getHighlightedGathering,
-  highlightGatheringColumn,
-  setLastNewcomer,
-  clearLastNewcomer,
-  getLastNewcomer,
-  locateAttendeeInGrid
-} = useRosterGrid(
-  endpoints,
-  filterData,
-  gridInstanceRef,
-  attendanceLogic,
-  attendingMeetsEditor,
-  () => { if (resetFiltersRef.current) resetFiltersRef.current(); }
-);
+const loadData = (targetAttendeeId?: any, targetGatheringId?: any) =>
+  grid.value?.loadData(targetAttendeeId, targetGatheringId);
 
-const { initFilterForm, resetFilters } = useRosterFilter(
-  endpoints,
-  filterData,
-  loadData,
-  gridInstanceRef,
-  clearLastNewcomer,
-  getLastNewcomer
-);
-
-resetFiltersRef.current = resetFilters;
-reloadDataRef.current = loadData;
-
-const { startPolling } = useSmartPolling(gridInstanceRef, filterData);
-
-const addAttendeeModalRef = ref<any>(null);
-
-/**
- * Opens the Add Attendee modal dialog.
- */
-const openAddAttendee = () => {
-  addAttendeeModalRef.value?.open();
+/** "Reset all settings": the grid cleared itself; now the filter, then what follows from it. */
+const resetFilters = () => {
+  filterForm.value?.reset();
+  grid.value?.reset();
 };
 
+const polling = useSmartPolling(() => grid.value?.getInstance(), filterData);
+
 onMounted(() => {
-  initEndpoints();
-  if (attendanceLogic && typeof (attendanceLogic as any).initSignaturePopup === 'function') {
-    (attendanceLogic as any).initSignaturePopup();
-  }
-  if (attendingMeetsEditor && typeof attendingMeetsEditor.preloadLookups === 'function') {
-    attendingMeetsEditor.preloadLookups();
-  }
-
-  if (dataGridRef.value) {
-    initDataGrid(dataGridRef.value);
-  }
-  if (filterFormRef.value) {
-    initFilterForm(filterFormRef.value);
-  }
-  if (filterData.meets && filterData.meets.length > 0) {
-    loadData();
-  }
-
-  startPolling();
+  enrollmentDialog.value?.preloadLookups();
+  if (filterData.meets.length > 0) loadData();
+  polling.startPolling();
 });
+onBeforeUnmount(() => polling.stopPolling());
 </script>

@@ -197,6 +197,7 @@ const searchError = ref('');
 const searchInputRef = ref<HTMLInputElement | null>(null);
 
 let debounceTimer: any = null;
+let searchSequence = 0;
 
 /**
  * Determines whether candidate is already enrolled in target meet.
@@ -229,6 +230,7 @@ const executeSearch = async () => {
   hasSearched.value = true;
   isSearching.value = true;
   searchError.value = '';
+  const sequence = ++searchSequence;
 
   const endpointUrl = props.endpoints?.searchAttendees || props.searchEndpoint || '/persons/api/search_attendees_for_roster/';
 
@@ -239,11 +241,11 @@ const executeSearch = async () => {
       throw new Error(errData.detail || errData.error || res.statusText || 'Search failed. Please try again.');
     }
     const data = await res.json();
-    searchResults.value = data;
+    if (sequence === searchSequence) searchResults.value = data;
   } catch (err: any) {
-    searchError.value = err.message || 'Search failed';
+    if (sequence === searchSequence) searchError.value = err.message || 'Search failed';
   } finally {
-    isSearching.value = false;
+    if (sequence === searchSequence) isSearching.value = false;
   }
 };
 
@@ -294,6 +296,9 @@ const focusInput = () => {
  * Resets search query and results state back to initial default view.
  */
 const resetSearch = () => {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  searchSequence += 1; // an answer still on its way belongs to the discarded search
+  isSearching.value = false;
   searchQuery.value = '';
   hasSearched.value = false;
   searchResults.value = [];

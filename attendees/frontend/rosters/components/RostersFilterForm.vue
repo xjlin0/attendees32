@@ -1,113 +1,147 @@
 <template>
-  <div class="rosters-filter-form-wrapper">
-    <DxForm
-      ref="formRef"
-      :form-data="formData"
-      :col-count="24"
-      :col-count-by-screen="{ xs: 1, sm: 2, md: 4, lg: 24 }"
-      @field-data-changed="onFieldDataChanged"
-    >
-      <DxItem
-        data-field="startDate"
-        editor-type="dxDateBox"
-        :col-span="5"
-        :label="{ text: 'From' }"
-        :editor-options="startDateEditorOptions"
-      />
-      <DxItem
-        data-field="endDate"
-        editor-type="dxDateBox"
-        :col-span="5"
-        :label="{ text: 'To' }"
-        :editor-options="endDateEditorOptions"
-      />
-      <DxItem
-        data-field="meets"
-        editor-type="dxTagBox"
-        :col-span="hasKidMeet ? 10 : 12"
-        css-class="filter-item-meets"
-        :label="{ text: 'Meets' }"
-        :editor-options="meetsEditorOptions"
-      />
-      <DxItem
-        data-field="showPhotos"
-        name="showPhotos"
-        editor-type="dxCheckBox"
-        :col-span="2"
-        css-class="filter-item-checkbox"
-        :label="{ text: 'Photo' }"
-      />
-      <DxItem
-        data-field="showSiblings"
-        name="showSiblings"
-        editor-type="dxCheckBox"
-        :col-span="2"
-        css-class="filter-item-checkbox"
-        :label="{ text: 'Siblings' }"
-        :visible="hasKidMeet"
-      />
-    </DxForm>
-  </div>
+  <DxForm
+    id="rosters-filter-form-container"
+    ref="formRef"
+    :form-data="filterData"
+    :col-count="24"
+    :col-count-by-screen="COL_COUNT_BY_SCREEN"
+    @field-data-changed="onFieldDataChanged"
+  >
+    <DxItem data-field="startDate" editor-type="dxDateBox" :col-span="5" :label="LABELS.from" :editor-options="startDateOptions" />
+    <DxItem data-field="endDate" editor-type="dxDateBox" :col-span="5" :label="LABELS.to" :editor-options="endDateOptions" />
+    <DxItem
+      data-field="meets"
+      editor-type="dxTagBox"
+      :col-span="showKidFields ? 10 : 12"
+      css-class="filter-item-meets"
+      :label="LABELS.meets"
+      :help-text="scheduleText"
+      :editor-options="meetsOptions"
+    />
+    <DxItem data-field="showPhotos" name="showPhotos" editor-type="dxCheckBox" :col-span="2" css-class="filter-item-checkbox" :label="LABELS.photo" />
+    <DxItem
+      data-field="showSiblings"
+      name="showSiblings"
+      editor-type="dxCheckBox"
+      :col-span="2"
+      css-class="filter-item-checkbox"
+      :label="LABELS.siblings"
+      :visible="showKidFields"
+    />
+  </DxForm>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+/**
+ * From/To, meets, photo and sibling switches. Changes are remembered in sessionStorage; the page reacts
+ * through the events.
+ */
+import { computed, ref } from 'vue';
 import { DxForm, DxItem } from 'devextreme-vue/form';
-import DataSource from 'devextreme/data/data_source';
+// the items name their editors, so each editor's widget has to be registered
+import 'devextreme/ui/check_box';
+import 'devextreme/ui/date_box';
+import 'devextreme/ui/tag_box';
 import CustomStore from 'devextreme/data/custom_store';
+import DataSource from 'devextreme/data/data_source';
 import notify from 'devextreme/ui/notify';
 import { Endpoints, FilterState } from '../types';
-import { meetsMap, meetsInfoMap } from '../composables/useLookups';
+import {
+  addMonths,
+  checkDateRange,
+  hasKidMeet,
+  isValidDate,
+  meetScheduleHelpText,
+  rangeTooLongMessage,
+  resetFilterValues,
+} from '../composables/rosterFilter';
+import { meetsInfoMap, meetsMap } from '../composables/useLookups';
 
-const props = defineProps<{
-  endpoints: Endpoints;
-  formData: FilterState;
-}>();
-
+const props = defineProps<{ endpoints: Endpoints; filterData: FilterState }>();
 const emit = defineEmits<{
-  (e: 'filter-changed', field: string, value: any): void;
+  (e: 'meets-changed', selected: string[]): void;
   (e: 'reload'): void;
   (e: 'repaint'): void;
 }>();
 
 const formRef = ref<any>(null);
-const MAX_DATE_RANGE_YEARS = 5;
+const editor = (field: string) => formRef.value?.instance?.getEditor(field);
 
-const isValidDate = (d: any) => d && !isNaN(new Date(d).getTime());
+const remember = (key: string, value: unknown) => {
+  const utilities = (window as any).Attendees.utilities;
+  utilities.accessItemFromSessionStorage(utilities.datagridStorageKeys.rostersListViewOpts, key, value);
+};
 
-const addMonths = (date: Date | string, months: number) => {
-  if (!date) return null;
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return null;
-  const currentDay = d.getDate();
-  d.setMonth(d.getMonth() + months);
-  if (d.getDate() !== currentDay) {
-    d.setDate(0);
+const showKidFields = computed(() => hasKidMeet(props.filterData.meets, meetsMap));
+const scheduleText = computed(() =>
+  meetScheduleHelpText(props.filterData.meets, meetsMap, (window as any).Attendees?.utilities?.timeRules, navigator.language));
+
+// ---- meets ---------------------------------------------------------------------------------------
+const registerMeet = (meet: any) => {
+  if (meet.id !== undefined) {
+    meetsInfoMap.set(meet.id, meet.display_name);
+    meetsInfoMap.set(String(meet.id), meet.display_name);
+    meetsMap.set(meet.id, meet);
+    meetsMap.set(String(meet.id), meet);
   }
-  return d;
+  if (meet.slug) {
+    meetsInfoMap.set(meet.slug, meet.display_name);
+    meetsMap.set(meet.slug, meet);
+  }
 };
 
-const checkHasKidMeet = (selectedSlugs?: string[]) => {
-  const slugs = selectedSlugs || [];
-  return slugs.some((slug) => {
-    const m = meetsMap.get(slug) || meetsMap.get(String(slug));
-    const showInfos = m?.show_attendee_infos || (m?.infos && m.infos.show_attendee_infos) || {};
-    return Boolean(showInfos['infos-grade'] || showInfos['grade']);
-  });
+/** Meets grouped by assembly that have attendances in the date range. */
+const meetsDataSource = new DataSource({
+  store: new CustomStore({
+    key: 'slug',
+    byKey: (key: string) => meetsMap.get(key) || { slug: key, display_name: meetsInfoMap.get(key) || key },
+    load: async () => {
+      const params = new URLSearchParams({ take: '9999', grouping: 'assembly_name', model: 'attendance' });
+      if (isValidDate(props.filterData.startDate)) params.set('start', new Date(props.filterData.startDate as Date).toISOString());
+      if (isValidDate(props.filterData.endDate)) params.set('finish', new Date(props.filterData.endDate as Date).toISOString());
+      const response = await fetch(`${props.endpoints.meets}?${params.toString()}`);
+      if (!response.ok) throw new Error('Failed to load meets');
+      const json = await response.json();
+      const groups = json.data || json.results || json;
+      (Array.isArray(groups) ? groups : []).forEach((group: any) => {
+        if (Array.isArray(group.items)) group.items.forEach(registerMeet);
+        else registerMeet(group);
+      });
+      return groups;
+    },
+  }),
+});
+
+// ---- editor options (constants: a new object would make DevExtreme rebuild the editor) ----------
+const COL_COUNT_BY_SCREEN = { xs: 1, sm: 2, md: 4, lg: 24 };
+const LABELS = {
+  from: { text: 'From' },
+  to: { text: 'To' },
+  meets: { text: 'Meets' },
+  photo: { text: 'Photo' },
+  siblings: { text: 'Siblings' },
 };
 
-const hasKidMeet = computed(() => checkHasKidMeet(props.formData.meets));
+const DATE_OPTIONS = { type: 'datetime', displayFormat: 'shortDateShortTime', showClearButton: true };
+const startDateOptions = { ...DATE_OPTIONS };
 
-const startDateEditorOptions = {
-  type: 'datetime',
-  displayFormat: 'shortDateShortTime',
-  showClearButton: true,
+const extendRangeByAMonth = () => {
+  const start = editor('startDate')?.option('value') || props.filterData.startDate;
+  const end = editor('endDate')?.option('value') || props.filterData.endDate;
+  const base = isValidDate(end) ? end : isValidDate(start) ? start : new Date();
+  const newEnd = addMonths(base, 1);
+  if (start && newEnd) {
+    const tooLong = rangeTooLongMessage(start, newEnd);
+    if (tooLong) {
+      notify({ message: tooLong, type: 'warning', displayTime: 4500 });
+      return;
+    }
+  }
+  editor('endDate')?.option('value', newEnd);
 };
 
-const endDateEditorOptions = {
-  type: 'datetime',
-  displayFormat: 'shortDateShortTime',
-  showClearButton: true,
+const endDateOptions = {
+  ...DATE_OPTIONS,
   buttons: [
     'clear',
     'dropDown',
@@ -123,99 +157,19 @@ const endDateEditorOptions = {
           'aria-label': 'extend range by 1 month',
           class: 'btn-extend-range-month',
         },
-        onClick: () => {
-          const form = formRef.value?.instance;
-          const endEd = form?.getEditor('endDate');
-          const startVal = props.formData.startDate;
-          const currentEnd = (endEd && endEd.option('value')) || props.formData.endDate;
-          const baseDate = isValidDate(currentEnd) ? new Date(currentEnd!) : (isValidDate(startVal) ? new Date(startVal!) : new Date());
-          const newEnd = isValidDate(currentEnd) ? addMonths(currentEnd!, 1) : addMonths(baseDate, 1);
-
-          if (startVal && newEnd) {
-            const startMs = new Date(startVal).getTime();
-            const endMs = newEnd.getTime();
-            const diffMs = endMs - startMs;
-            const FIVE_YEARS_MS = MAX_DATE_RANGE_YEARS * 365.25 * 24 * 60 * 60 * 1000;
-            if (diffMs > FIVE_YEARS_MS) {
-              const yearsDiff = (diffMs / (365.25 * 24 * 60 * 60 * 1000)).toFixed(1);
-              notify(`Date range cannot exceed 5 years (selected: ${yearsDiff} years)`, 'warning', 4500);
-              return;
-            }
-          }
-
-          if (endEd) {
-            endEd.option('value', newEnd);
-          } else {
-            props.formData.endDate = newEnd;
-            emit('filter-changed', 'endDate', newEnd);
-          }
-        },
+        onClick: extendRangeByAMonth,
       },
     },
   ],
 };
 
-const meetsDataSource = new DataSource({
-  store: new CustomStore({
-    key: 'slug',
-    byKey: (key: string) => ({
-      slug: key,
-      display_name: meetsInfoMap.get(key) || key,
-    }),
-    load: async () => {
-      const queryParams = new URLSearchParams({
-        take: '9999',
-        grouping: 'assembly_name',
-        model: 'attendance',
-      });
-      if (isValidDate(props.formData.startDate)) {
-        queryParams.set('start', new Date(props.formData.startDate!).toISOString());
-      }
-      if (isValidDate(props.formData.endDate)) {
-        queryParams.set('finish', new Date(props.formData.endDate!).toISOString());
-      }
-
-      const response = await fetch(`${props.endpoints.meetsBySlug || props.endpoints.meets}?${queryParams.toString()}`);
-      if (!response.ok) throw new Error('Failed to load meets');
-      const json = await response.json();
-      const rawData = json.data || json.results || json;
-      const items = Array.isArray(rawData) ? rawData : [];
-
-      items.forEach((groupOrMeet: any) => {
-        if (groupOrMeet.items && Array.isArray(groupOrMeet.items)) {
-          groupOrMeet.items.forEach((m: any) => {
-            if (m.id !== undefined) {
-              meetsInfoMap.set(m.id, m.display_name);
-              meetsInfoMap.set(String(m.id), m.display_name);
-              meetsMap.set(m.id, m);
-              meetsMap.set(String(m.id), m);
-            }
-            if (m.slug) {
-              meetsInfoMap.set(m.slug, m.display_name);
-              meetsMap.set(m.slug, m);
-            }
-          });
-        } else {
-          if (groupOrMeet.id !== undefined) {
-            meetsInfoMap.set(groupOrMeet.id, groupOrMeet.display_name);
-            meetsInfoMap.set(String(groupOrMeet.id), groupOrMeet.display_name);
-            meetsMap.set(groupOrMeet.id, groupOrMeet);
-            meetsMap.set(String(groupOrMeet.id), groupOrMeet);
-          }
-          if (groupOrMeet.slug) {
-            meetsInfoMap.set(groupOrMeet.slug, groupOrMeet.display_name);
-            meetsMap.set(groupOrMeet.slug, groupOrMeet);
-          }
-        }
-      });
-      return rawData;
-    },
-  }),
-});
-
-const meetsEditorOptions = {
+const meetsOptions = {
   showDropDownButton: true,
   openOnFieldClick: true,
+  searchEnabled: true,
+  searchExpr: ['display_name', 'slug'],
+  searchMode: 'contains',
+  minSearchLength: 0,
   grouped: true,
   displayExpr: 'display_name',
   valueExpr: 'slug',
@@ -224,19 +178,58 @@ const meetsEditorOptions = {
   dataSource: meetsDataSource,
 };
 
-const onFieldDataChanged = (e: any) => {
-  props.formData[e.dataField as keyof FilterState] = e.value;
-  emit('filter-changed', e.dataField, e.value);
+// ---- changes -------------------------------------------------------------------------------------
+const setError = (field: string, message: string | null) => {
+  const dateBox = editor(field);
+  if (!dateBox) return;
+  if (message) dateBox.option({ isValid: false, validationError: { message } });
+  else if (dateBox.option('isValid') === false) dateBox.option({ isValid: true, validationError: null });
+};
 
-  if (['meets', 'startDate', 'endDate'].includes(e.dataField)) {
+const onDateChanged = (field: 'startDate' | 'endDate', value: any) => {
+  // which meets are offered depends on the range
+  meetsDataSource.reload();
+  remember(field === 'startDate' ? 'filterFromString' : 'filterTillString', isValidDate(value) ? new Date(value).toJSON() : null);
+
+  const start = editor('startDate') ? editor('startDate').option('value') : props.filterData.startDate;
+  const end = editor('endDate') ? editor('endDate').option('value') : props.filterData.endDate;
+  const check = checkDateRange(start, end);
+  setError('startDate', check.startError);
+  setError('endDate', check.endError);
+  if (check.warning) {
+    notify({ message: check.warning.message, type: 'warning', displayTime: check.warning.displayTime });
+    return false;
+  }
+  return true;
+};
+
+const onFieldDataChanged = (e: any) => {
+  const field = e.dataField as string;
+  (props.filterData as any)[field] = e.value;
+
+  if (field === 'startDate' || field === 'endDate') {
+    if (onDateChanged(field, e.value)) emit('reload');
+  } else if (field === 'meets') {
+    const selected = e.value || [];
+    emit('meets-changed', selected);
+    remember('selectedMeetSlugs', selected);
     emit('reload');
-  } else if (['showPhotos', 'showSiblings'].includes(e.dataField)) {
+  } else if (field === 'showPhotos' || field === 'showSiblings') {
+    remember(field, !!e.value);
     emit('repaint');
   }
 };
 
-defineExpose({
-  getInstance: () => formRef.value?.instance,
-  reloadMeets: () => meetsDataSource.reload(),
-});
+/** The filter part of "reset all settings". */
+const reset = () => {
+  const values = resetFilterValues();
+  Object.assign(props.filterData, values);
+  editor('startDate')?.option({ value: values.startDate, isValid: true, validationError: null });
+  editor('endDate')?.option({ value: values.endDate, isValid: true, validationError: null });
+  editor('showPhotos')?.option('value', false);
+  editor('showSiblings')?.option('value', true);
+  editor('meets')?.option('value', values.meets);
+};
+
+defineExpose({ reset });
 </script>
