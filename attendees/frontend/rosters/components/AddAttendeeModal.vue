@@ -230,6 +230,12 @@ import {
   useFastOnboardForm,
   adoptCandidateIntoFormItem
 } from '../composables/useFastOnboardForm';
+import {
+  defaultGatheringValue,
+  formatGatheringOption,
+  gatheringOptionValue,
+  getUpcomingOrOngoingGathering,
+} from '../composables/gatherings';
 import AttendeeSearchStep from './AttendeeSearchStep.vue';
 import AttendeeFormCard from './AttendeeFormCard.vue';
 import CompanionFormCard from './CompanionFormCard.vue';
@@ -411,89 +417,18 @@ const getGatheringsForMeet = (meetId: any): Gathering[] => {
 };
 
 /**
- * Resolves the most relevant upcoming or ongoing gathering from gatherings list.
- * @param gatherings List of gatherings for meet.
- */
-const getUpcomingOrOngoingGathering = (gatherings: Gathering[]): Gathering | null => {
-  if (!gatherings || gatherings.length === 0) return null;
-  const now = Date.now();
-  const thirtyMinutes = 30 * 60 * 1000;
-
-  const ongoing = gatherings.find(g => {
-    if (!g.start) return false;
-    const s = new Date(g.start).getTime();
-    if (isNaN(s)) return false;
-    let f = g.finish ? new Date(g.finish).getTime() : NaN;
-    if (isNaN(f)) f = s + 2 * 60 * 60 * 1000;
-    return s <= now && now <= f;
-  });
-  if (ongoing) return ongoing;
-
-  const within30Mins = gatherings
-    .filter(g => {
-      if (!g.start) return false;
-      const s = new Date(g.start).getTime();
-      return !isNaN(s) && s > now && s <= (now + thirtyMinutes);
-    })
-    .sort((a, b) => new Date(a.start || 0).getTime() - new Date(b.start || 0).getTime());
-  if (within30Mins.length > 0) return within30Mins[0];
-
-  const upcomingList = gatherings
-    .filter(g => {
-      if (!g.start) return false;
-      const s = new Date(g.start).getTime();
-      return !isNaN(s) && s > now;
-    })
-    .sort((a, b) => new Date(a.start || 0).getTime() - new Date(b.start || 0).getTime());
-  if (upcomingList.length > 0) return upcomingList[0];
-
-  const pastList = gatherings
-    .filter(g => {
-      if (!g.start) return false;
-      const s = new Date(g.start).getTime();
-      return !isNaN(s) && s <= now;
-    })
-    .sort((a, b) => new Date(b.start || 0).getTime() - new Date(a.start || 0).getTime());
-  if (pastList.length > 0) return pastList[0];
-
-  return gatherings[0];
-};
-
-/**
- * Formats a gathering entity into a human-readable dropdown option text.
- * @param g Gathering object.
- */
-const formatGatheringOption = (g: Gathering): string => {
-  const meetName = g.meet_display_name || (g.meet_id ? (meetsInfoMap.get(g.meet_id) || meetsInfoMap.get(String(g.meet_id))) : '');
-  const nameSuffix = meetName ? ` - ${meetName}` : (g.id ? ` - Gathering #${g.id}` : '');
-  if (!g.start) return (meetName as string) || `Gathering #${g.id}`;
-  const d = new Date(g.start);
-  if (isNaN(d.getTime())) return (meetName as string) || `Gathering #${g.id}`;
-  const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const dayName = daysOfWeek[d.getDay()];
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hours = String(d.getHours()).padStart(2, '0');
-  const mins = String(d.getMinutes()).padStart(2, '0');
-  const timeStr = `${hours}:${mins}`;
-  return `${dayName} ${m}/${day}/${y} ${timeStr}${nameSuffix}`;
-};
-
-/**
- * Handles target meet selection change, refreshing gatherings and resetting form state.
+ * Changing the target meet starts over: the search results (and whether each attendee can join or is
+ * already enrolled) belong to the meet they were fetched for.
  */
 const onMeetChange = async () => {
+  currentStep.value = 'search';
+  searchStepRef.value?.resetSearch();
+  resetForm(meetDivisionId.value, divisionsList.value, rawRelationsList.value, familyRelationsList.value, isKidMeet.value);
+
   const m = currentMeet.value;
   const gatherings = await loadMeetGatherings(selectedMeetSlug.value, m ? m.id : null, props.endpoints.gatherings);
   meetGatherings.value = gatherings;
-  const upcoming = getUpcomingOrOngoingGathering(gatherings);
-  selectedGatheringId.value = upcoming ? (upcoming.id ? String(upcoming.id) : (upcoming.start ? `start_${upcoming.start}` : null)) : (gatherings.length > 0 ? (gatherings[0].id ? String(gatherings[0].id) : (gatherings[0].start ? `start_${gatherings[0].start}` : null)) : null);
-
-  guardianCollapsed.value = !isKidMeet.value;
-  if (attendees.value[0]) {
-    attendees.value[0].division_id = meetDivisionId.value ? String(meetDivisionId.value) : attendees.value[0].division_id;
-  }
+  selectedGatheringId.value = gatheringOptionValue(getUpcomingOrOngoingGathering(gatherings));
 };
 
 /**
@@ -744,8 +679,7 @@ const handleCandidateEnrollAndCheckIn = async (cand: any) => {
       }
     }
 
-    const scheduledCategory = props.endpoints.scheduledCategory
-      || (document.getElementById('app')?.dataset?.scheduledCategory ? parseInt(document.getElementById('app')!.dataset.scheduledCategory!, 10) : 1);
+    const scheduledCategory = Number(props.endpoints.scheduledCategory) || 1;
 
     const nowTime = Date.now();
     const defaultWeeks = (meetObj && meetObj.infos && meetObj.infos.default_attendingmeet_in_weeks)
@@ -1004,12 +938,9 @@ const open = async () => {
     }) || null;
   }
 
-  if (matchedGathering) {
-    selectedGatheringId.value = matchedGathering.id ? String(matchedGathering.id) : (matchedGathering.start ? `start_${matchedGathering.start}` : null);
-  } else {
-    const upcoming = getUpcomingOrOngoingGathering(gatherings);
-    selectedGatheringId.value = upcoming ? (upcoming.id ? String(upcoming.id) : (upcoming.start ? `start_${upcoming.start}` : null)) : (gatherings.length > 0 ? (gatherings[0].id ? String(gatherings[0].id) : (gatherings[0].start ? `start_${gatherings[0].start}` : null)) : null);
-  }
+  selectedGatheringId.value = matchedGathering
+    ? gatheringOptionValue(matchedGathering)
+    : defaultGatheringValue(getGatheringsForMeet(m?.id), gatherings);
 
   searchStepRef.value?.resetSearch();
   currentStep.value = 'search';

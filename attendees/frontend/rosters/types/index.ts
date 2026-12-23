@@ -22,6 +22,7 @@ export interface Gathering {
   id: number | string | null;
   meet_id?: number | string;
   meet_display_name?: string;
+  display_name?: string;
   start?: string;
   finish?: string;
   attendances_count?: number;
