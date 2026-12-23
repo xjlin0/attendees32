@@ -37,12 +37,10 @@ class DatagridAssemblyDataAttendingsListView(RouteGuard, ListView):
                 "current_organization_slug": current_organization_slug,
                 "current_division_slug": current_division_slug,
                 "current_assembly_slug": current_assembly_slug,
-                "available_meets": available_meets,
                 "available_meets_json": [
                     model_to_dict(m, fields=("slug", "display_name"))
                     for m in available_meets
                 ],
-                "available_characters": available_characters,
                 "available_characters_json": [
                     model_to_dict(c, fields=("slug", "display_name"))
                     for c in available_characters

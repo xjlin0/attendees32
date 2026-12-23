@@ -2,6 +2,7 @@ import logging
 import time
 
 from django.contrib.auth.decorators import login_required
+from django.forms.models import model_to_dict
 from django.http import Http404
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
@@ -35,8 +36,14 @@ class DatagridAssemblyAllAttendancesListView(RouteGuard, ListView):
                 "current_organization_slug": self.request.user.organization.slug,
                 "current_division_slug": current_division_slug,
                 "current_assembly_slug": current_assembly_slug,
-                "available_meets": available_meets,
-                "available_characters": available_characters,
+                "available_meets_json": [
+                    model_to_dict(m, fields=("slug", "display_name"))
+                    for m in available_meets
+                ],
+                "available_characters_json": [
+                    model_to_dict(c, fields=("slug", "display_name"))
+                    for c in available_characters
+                ],
             }
         )
         return context
