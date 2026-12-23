@@ -22,6 +22,15 @@ const toast = (message: string, type: 'success' | 'error', displayTime: number) 
 
 const keyOf = (attendeeId: string, slug: string) => `${attendeeId}/${slug}`;
 
+/**
+ * A login page (an expired session) also answers 200; only the JSON that was asked for counts as done.
+ * The jQuery page got this from `dataType: 'json'`.
+ */
+function expectObject<T>(result: T): T {
+  if (result === null || typeof result !== 'object') throw new Error('unexpected response from the server');
+  return result;
+}
+
 export function useMeetCells(options: MeetCellsOptions) {
   // Only cells that were acted on; the others are read straight from the loaded row. Keyed by the row object,
   // so rows fetched anew start clean, while loads that leave the screen alone (an export) change nothing.
@@ -56,12 +65,14 @@ export function useMeetCells(options: MeetCellsOptions) {
     pending.add(key);
     options.setBusy(true);
     try {
-      const result = await request<JoinResult>(options.defaultAttendingmeetsEndpoint, {
-        method: 'PUT',
-        data: { meet: meet.slug, action },
-        headers: { 'X-Target-Attendee-Id': attendeeId },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-      });
+      const result = expectObject(
+        await request<JoinResult>(options.defaultAttendingmeetsEndpoint, {
+          method: 'PUT',
+          data: { meet: meet.slug, action },
+          headers: { 'X-Target-Attendee-Id': attendeeId },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+        }),
+      );
       const cell = cellFor(row, meet);
       show(row, meet, action === 'join' ? joinedCell(cell, result, attendeeId, fullName) : leftCell(cell));
       toast(`${fullName} ${action} ${result.meet__display_name} successfully.`, 'success', 2000);
@@ -87,11 +98,13 @@ export function useMeetCells(options: MeetCellsOptions) {
     }
 
     try {
-      const result = await request<PatchResult>(`${options.attendingmeetsUrl}${cell.id}/`, {
-        method: 'PATCH',
-        json: pausePayload(cell, options.categories.paused, message),
-        headers: { 'X-Target-Attendee-Id': row.id },
-      });
+      const result = expectObject(
+        await request<PatchResult>(`${options.attendingmeetsUrl}${cell.id}/`, {
+          method: 'PATCH',
+          json: pausePayload(cell, options.categories.paused, message),
+          headers: { 'X-Target-Attendee-Id': row.id },
+        }),
+      );
       const patched = patchedCell(cell, result, fullName, options.categories.paused);
       show(row, meet, patched.cell);
       toast(patched.message, 'success', 2000);

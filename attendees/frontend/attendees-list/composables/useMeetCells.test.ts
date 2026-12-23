@@ -76,6 +76,25 @@ describe('useMeetCells', () => {
     expect(toasts()).toEqual([['Ann Lee join meet failed: no character', 'error']]);
   });
 
+  it('does not count a login page, answered with 200, as done', async () => {
+    const page = () => new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } });
+    fetch.mockImplementation(async () => page());
+    const cells = make();
+    const box = checkbox();
+    await cells.joinOrLeave(box);
+    expect(box.checked).toBe(false);
+    expect(cells.cellFor(row, meet)).toEqual({ checked: false, text: ' -' });
+
+    row.attendingmeets = [{ attendingmeet_id: 5, meet_slug: 'member', attendingmeet_category: 6, attendingmeet_note: null }];
+    vi.stubGlobal('prompt', vi.fn().mockReturnValue(''));
+    await cells.pauseOrResume(row, meet);
+    expect(cells.cellFor(row, meet)).toMatchObject({ category: 6, background: 'Red' });
+    expect(toasts()).toEqual([
+      ['Ann Lee join meet failed: unexpected response from the server', 'error'],
+      ['Updating Ann Lee attendingmeet failed with error: Error: unexpected response from the server', 'error'],
+    ]);
+  });
+
   it('pauses with the note from the prompt, and does nothing when it is cancelled', async () => {
     row.attendingmeets = [{ attendingmeet_id: 5, meet_slug: 'member', attendingmeet_category: 6, attendingmeet_note: 'alto' }];
     const cells = make();

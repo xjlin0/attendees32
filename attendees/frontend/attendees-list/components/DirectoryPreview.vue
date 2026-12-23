@@ -40,7 +40,11 @@ const title = ref('Directory Preview');
 const content = ref('');
 const scrollView = ref<any>(null);
 
+// Only the latest click may fill the popup: a slower, earlier answer is another family's.
+let latest = 0;
+
 async function open(url: string, fullName: string) {
+  const click = ++latest;
   title.value = `Directory preview for ${fullName}`;
   let html = 'Sorry the preview cannot be loaded';
   emit('busy', true);
@@ -54,6 +58,7 @@ async function open(url: string, fullName: string) {
   } finally {
     emit('busy', false);
   }
+  if (click !== latest) return;
   content.value = html;
   visible.value = true;
 }

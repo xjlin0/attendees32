@@ -93,9 +93,6 @@
         <a class="text-info" title="click to send email" :href="`mailto:${email}`">{{ email }}</a>
       </template>
     </template>
-    <template #meetFilterItem="{ data }">
-      <span title="Select all will NOT work">{{ data.text }}</span>
-    </template>
   </DxDataGrid>
 </template>
 
@@ -176,7 +173,22 @@ const store = createAttendeesStore(props.attendeesEndpoint, {
 const divisions = { store: createDivisionsStore(props.divisionsEndpoint) };
 const columns = computed(() => buildColumns(props.shownMeets, divisions));
 // New activity columns need rows that carry them. "post": the grid has its new columns by then.
-watch(() => props.meetIds, () => instance()?.refresh(), { flush: 'post' });
+// Changing the activities also ends a search, as it always has (the search text is never saved).
+watch(
+  () => props.meetIds,
+  () => {
+    const component = instance();
+    if (!component) return;
+    component.beginUpdate();
+    if (component.option('searchPanel.text')) {
+      component.option('searchPanel.text', '');
+      component.clearSorting(); // new columns come unsorted; clearing the search would bring the sort back
+    }
+    component.refresh();
+    component.endUpdate();
+  },
+  { flush: 'post' },
+);
 
 // Constants: a new object on re-render would hand the grid "new" options.
 const options = {
@@ -233,14 +245,13 @@ function onToolbarPreparing(e: any) {
       onClick() {
         if (confirm('Are you sure to reset all settings (Sort/Columns/Meets) in this page?')) {
           const component = instance();
-          // The page and page size are not among the settings being reset; 23.2's state(null) drops them too.
-          const pageSize = component.pageSize();
-          const pageIndex = component.pageIndex();
-          component.beginUpdate();
-          component.state(null);
-          component.pageSize(pageSize);
-          component.pageIndex(pageIndex);
-          component.endUpdate();
+          // The page, page size and selected rows are not among the settings being reset; 23.2's state(null)
+          // drops them too, so they are handed back as the whole of the new state.
+          component.state({
+            pageSize: component.pageSize(),
+            pageIndex: component.pageIndex(),
+            selectedRowKeys: component.getSelectedRowKeys(),
+          });
           sessionStorage.removeItem(datagridStorageKeys.attendeeListViewOpts);
           emit('reset');
         }
