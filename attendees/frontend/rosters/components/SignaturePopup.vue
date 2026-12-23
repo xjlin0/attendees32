@@ -1,5 +1,6 @@
 <template>
   <DxPopup
+    id="signature-canvas-popup"
     v-model:visible="visible"
     :max-width="400"
     width="95%"
@@ -9,123 +10,95 @@
     :drag-enabled="false"
     :hide-on-outside-click="false"
     :show-close-button="false"
-    @shown="handleShown"
-    @hiding="handleHiding"
+    :position="POSITION"
+    @shown="onShown"
+    @hiding="onHiding"
   >
+    <DxToolbarItem widget="dxButton" toolbar="bottom" location="before" :options="signButton" />
+    <DxToolbarItem widget="dxButton" toolbar="bottom" location="after" :options="clearButton" />
+    <DxToolbarItem widget="dxButton" toolbar="bottom" location="after" :options="cancelButton" />
     <div style="width: 100%; height: 100px;">
-      <canvas ref="canvasRef" class="signature" style="width: 100%; height: 100px;"></canvas>
+      <canvas ref="canvas" class="signature" style="width: 100%; height: 100px;"></canvas>
     </div>
-    <DxToolbarItem
-      widget="dxButton"
-      toolbar="bottom"
-      location="before"
-      :options="signButtonOptions"
-    />
-    <DxToolbarItem
-      widget="dxButton"
-      toolbar="bottom"
-      location="after"
-      :options="clearButtonOptions"
-    />
-    <DxToolbarItem
-      widget="dxButton"
-      toolbar="bottom"
-      location="after"
-      :options="cancelButtonOptions"
-    />
   </DxPopup>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue';
+/** Collects a signature for meets that require one to check in or out. */
+import { ref } from 'vue';
 import { DxPopup, DxToolbarItem } from 'devextreme-vue/popup';
 import notify from 'devextreme/ui/notify';
 import SignaturePad from 'signature_pad';
+import type { SignatureRequest } from '../composables/useAttendanceLogic';
+import { WARNING_NOTIFY_TIME } from '../composables/useLookups';
+
+const POSITION = { my: 'center', at: 'center' };
 
 const visible = ref(false);
 const title = ref('Sign here');
-const canvasRef = ref<HTMLCanvasElement | null>(null);
-let padInstance: SignaturePad | null = null;
-let currentOnSign: ((encodedFile: string) => Promise<void>) | null = null;
+const canvas = ref<HTMLCanvasElement | null>(null);
+let pad: SignaturePad | null = null;
+let onSign: SignatureRequest['onSign'] | null = null;
 
-const initCanvas = () => {
-  const canvas = canvasRef.value;
-  if (!canvas) return;
-  const width = canvas.offsetWidth || 378;
-  const height = canvas.offsetHeight || 100;
-  canvas.width = width;
-  canvas.height = height;
-
-  if (padInstance) {
-    try { padInstance.off(); } catch (e) {}
-  }
-  padInstance = new SignaturePad(canvas, {
-    maxWidth: 2,
-    backgroundColor: 'rgb(255,255,255)',
-  });
-  padInstance.clear();
+const setEditing = (editing: boolean) => {
+  if ((window as any).Attendees?.utilities) (window as any).Attendees.utilities.editingEnabled = editing;
 };
 
-const handleShown = () => {
-  if ((window as any).Attendees?.utilities) {
-    (window as any).Attendees.utilities.editingEnabled = true;
-  }
-  nextTick(() => {
-    initCanvas();
-  });
+const onShown = () => {
+  setEditing(true);
+  const element = canvas.value;
+  if (!element) return;
+  element.width = element.offsetWidth || 378;
+  element.height = element.offsetHeight || 100;
+  pad?.off();
+  pad = new SignaturePad(element, { maxWidth: 2, backgroundColor: 'rgb(255,255,255)' });
+  pad.clear();
 };
 
-const handleHiding = () => {
-  if ((window as any).Attendees?.utilities) {
-    (window as any).Attendees.utilities.editingEnabled = false;
-  }
-};
+const onHiding = () => setEditing(false);
 
-const signButtonOptions = computed(() => ({
+const signButton = {
   icon: 'edit',
   text: 'Sign',
   type: 'default',
   onClick: async () => {
-    if (padInstance && !padInstance.isEmpty()) {
-      const encodedFile = padInstance.toDataURL('image/jpeg', 0.5);
-      visible.value = false;
-      const cb = currentOnSign;
-      currentOnSign = null;
-      if (cb) {
-        await cb(encodedFile);
-      }
-      padInstance.clear();
-    } else {
-      notify({
-        message: 'Signing requires signature!',
-        position: { my: 'center', at: 'center', of: window },
-      }, 'error', 5000);
+    if (!pad || pad.isEmpty()) {
+      notify(
+        { message: 'Signing requires signature!', position: { my: 'center', at: 'center', of: window as any } },
+        'error',
+        WARNING_NOTIFY_TIME,
+      );
+      return;
     }
+    const encodedFile = pad.toDataURL('image/jpeg', 0.5);
+    visible.value = false;
+    const callback = onSign;
+    onSign = null;
+    if (callback) await callback(encodedFile);
+    pad?.clear();
   },
-}));
+};
 
-const clearButtonOptions = computed(() => ({
+const clearButton = {
   icon: 'clear',
   text: 'Clear signing',
   stylingMode: 'outlined',
-  onClick: () => {
-    if (padInstance) padInstance.clear();
-  },
-}));
+  onClick: () => pad?.clear(),
+};
 
-const cancelButtonOptions = computed(() => ({
+const cancelButton = {
   text: 'Cancel',
   stylingMode: 'text',
   onClick: () => {
     visible.value = false;
-    if (padInstance) padInstance.clear();
-    currentOnSign = null;
+    pad?.clear();
+    onSign = null;
   },
-}));
+};
 
-const open = (opts: { title?: string; onSign: (encodedFile: string) => Promise<void> }) => {
-  title.value = opts.title || 'Sign here';
-  currentOnSign = opts.onSign;
+const open = (request: SignatureRequest) => {
+  title.value = request.title || 'Sign here';
+  onSign = request.onSign;
   visible.value = true;
 };
 

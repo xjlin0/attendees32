@@ -32,48 +32,8 @@
      data-fast-onboard-endpoint="{{ fast_onboard_endpoint }}"
      data-relations-endpoint="{{ relations_endpoint }}"
      data-user-can-write="{{ user_can_write|yesno:'true,false' }}">
-  
-  <div class="d-flex justify-content-between mb-3 align-items-center">
-    <div class="d-flex">
-      <h3>Rosters Table</h3>
-    </div>
-    {% if user_can_write %}
-      <div class="d-flex">
-        <a style="padding: 5px; text-decoration: none; height: 1.6rem;"
-           role="button"
-           class="btn btn-outline-success btn-sm add-attendee"
-           title="add a new attendee"
-           aria-label="+ Attendee">
-          <span class="fas fa-user-plus" aria-hidden="true"></span>
-          Attendee
-        </a>
-      </div>
-    {% else %}
-      <div id="user-cannot-write">
-        Editing forbidden
-      </div>
-    {% endif %}
-  </div>
-
-  <!-- DevExtreme Filters Form -->
-  <div id="rosters-filter-form-container" ref="filterFormRef" v-pre></div>
-
-  <!-- DevExtreme DataGrid -->
-  <div id="rosters-datagrid-container" ref="dataGridRef" class="mt-3" v-pre></div>
 </div>
-
-<div id="signature-canvas-popup"></div>
 
 {{ grade_converter|json_script:"organization-grade-converter" }}
 {{ divisions|json_script:"organization-divisions" }}
-
-<!-- ======================================================================= -->
-<!-- Templates for Popups and Dynamic Views                                  -->
-<!-- (Placed outside #app to avoid Vue template compilation interference)    -->
-<!-- ======================================================================= -->
-<template id="signature-popup-template">
-  <div style="width: 100%; height: 100px;">
-    <canvas class="signature" style="width: 100%; height: 100px;"></canvas>
-  </div>
-</template>
 {% endblock content %}
