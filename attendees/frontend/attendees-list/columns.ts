@@ -14,11 +14,22 @@ export const familiesOf = (row: any): string | undefined =>
 export const maybeBirthday = (row: any): string | null =>
   row && row.estimated_birthday ? row.estimated_birthday.replace('1800-', '????-') : null;
 
+/**
+ * One line of an activity's header filter, with its warning as a tooltip. A function, because the grid's
+ * filter list is its own widget and does not see the named templates (slots) of the grid.
+ */
+function meetFilterItem(item: { text: string }): HTMLElement {
+  const label = document.createElement('span');
+  label.title = 'Select all will NOT work';
+  label.textContent = item.text;
+  return label;
+}
+
 export function meetColumn(meet: Meet) {
   const filter = (text: string, operator: '=' | '<>') => ({
     text,
     value: ['attendings__meets__slug', operator, meet.slug],
-    template: 'meetFilterItem',
+    template: meetFilterItem,
   });
   return {
     caption: meet.display_name,

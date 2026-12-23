@@ -44,4 +44,29 @@ describe('DirectoryPreview', () => {
     expect(wrapper.emitted('busy')).toEqual([[true], [false], [true], [false], [true], [false]]);
     wrapper.unmount();
   });
+
+  it('keeps the latest preview when an earlier answer arrives after it', async () => {
+    fx.off = true;
+    const reply = (html: string) => new Response(html, { headers: { 'content-type': 'text/html' } });
+    let answerFirst!: (response: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn()
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce(reply('<div class="family">Chan</div>')),
+    );
+    document.body.innerHTML = '<div class="dataAttendees"></div>';
+    const wrapper = mount(DirectoryPreview, { attachTo: document.body.appendChild(document.createElement('div')) });
+
+    const first = wrapper.vm.open('/p/1', 'Ann Lee');
+    await wrapper.vm.open('/p/2', 'Bo Chan');
+    answerFirst(reply('<div class="family">Lee</div>'));
+    await first;
+
+    await vi.waitFor(() => expect(document.querySelector('#scroll-view')?.textContent).toContain('Chan'));
+    expect(document.querySelector('.dx-popup-title')?.textContent).toContain('Bo Chan');
+    expect(document.querySelectorAll('.family')).toHaveLength(1);
+    expect(wrapper.emitted('busy')).toEqual([[true], [true], [false], [false]]);
+    wrapper.unmount();
+  });
 });

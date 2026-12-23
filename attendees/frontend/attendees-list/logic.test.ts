@@ -142,6 +142,10 @@ describe('columns', () => {
 
   it('filters an activity on attending or not', () => {
     const column = buildColumns([meet()], {}).find((c) => c.dataField === 'member');
+    // The grid's filter list only runs a function template; a slot name would be ignored.
+    const [first] = column.headerFilter.dataSource;
+    const label = first.template(first);
+    expect([label.tagName, label.title, label.textContent]).toEqual(['SPAN', 'Select all will NOT work', first.text]);
     expect(column.headerFilter.dataSource.map((i: any) => i.value)).toEqual([
       ['attendings__meets__slug', '=', 'member'],
       ['attendings__meets__slug', '<>', 'member'],
