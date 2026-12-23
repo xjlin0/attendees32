@@ -14,7 +14,7 @@
       :editing="page.state.editing"
       :family-links="familyLinks"
       @toggle="toggleEditing"
-      @merge="merge?.pick(page.record)"
+      @merge="pickMerge"
       @show-merged="showMerged"
     />
   </Teleport>
@@ -74,6 +74,7 @@ import type { FormModel } from './formModel';
 import { attendingButtons, attendingsById } from './logic/attendings';
 import { familiesOf, newMemberLink, type Family } from './logic/families';
 import { adoptFamily, nextKey, placeLines, placeSaved, removeButton } from './logic/places';
+import { withoutParam } from './logic/url';
 import { createPage, toast } from './page';
 
 const props = defineProps<{ dataset: DOMStringMap }>();
@@ -183,6 +184,8 @@ const attendingDeleted = (attendingId: string) => {
 /* ---- the editing switch ---- */
 
 const toggleEditing = (event: MouseEvent) => {
+  // like Enter and the merge button below, the switch does nothing until the record is here
+  if (!formData.value) return event.preventDefault();
   const box = event.target as HTMLInputElement;
   if (window.confirm('Are you sure to toggle editing mode?')) page.state.editing = box.checked;
   else event.preventDefault(); // leaves the switch as it was
@@ -200,6 +203,10 @@ const onEnter = (event: KeyboardEvent) => {
 
 /* ---- merge ---- */
 
+const pickMerge = () => {
+  if (formData.value) merge.value?.pick(page.record);
+};
+
 const showMerged = () => merge.value?.openList(document.querySelector('div.attendee-merge-list')!);
 const reloadWith = (path: string, message: string) => {
   window.location.href = `${path}?success=${encodeURIComponent(message)}`;
@@ -215,13 +222,11 @@ const onBodyClick = (event: MouseEvent) => {
 /* ---- start ---- */
 
 const showSuccessParam = () => {
-  const params = new URLSearchParams(window.location.search);
-  const success = params.get('success');
-  if (!params.has('success')) return;
-  params.delete('success');
-  const query = params.toString();
-  window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : ''));
-  if (success) toast(success, 'success', 2500);
+  const { pathname, search, hash } = window.location;
+  const rest = withoutParam(search, 'success');
+  if (!rest) return;
+  window.history.replaceState(null, '', pathname + rest.search + hash);
+  if (rest.value) toast(rest.value, 'success', 2500);
 };
 
 const startNew = () => {

@@ -100,7 +100,8 @@
         @click="toggleSection(section)"
       />
     </Teleport>
-    <Teleport v-if="contactsCaption" :to="contactsCaption">
+    <!-- redrawing the form disposes the widgets in its captions, so a new caption gets a new button -->
+    <Teleport v-if="contactsCaption" :key="contactsKey" :to="contactsCaption">
       <span class="extra-contacts float-end attendee-form-submits" :class="{ 'dx-state-disabled': !page.state.editing }">
         <DxButton
           :disabled="!page.state.editing"
@@ -311,6 +312,7 @@ interface Section {
 
 const sections = ref<Section[]>([]);
 const contactsCaption = shallowRef<HTMLElement | null>(null);
+const contactsKey = ref(0);
 let sectionKeys = 0;
 
 const showContent = (section: Section, show: boolean) => {
@@ -349,7 +351,9 @@ const decorate = () => {
   }
   sections.value = known;
   // "Basic info" is the second caption; only an existing record can get more contacts
-  contactsCaption.value = page.isNew ? null : captions[1] || null;
+  const caption = page.isNew ? null : captions[1] || null;
+  if (caption !== contactsCaption.value) contactsKey.value += 1;
+  contactsCaption.value = caption;
 };
 
 let familyPreselected = false;
