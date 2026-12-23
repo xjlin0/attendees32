@@ -174,19 +174,17 @@ const buildItems = (button: FamilyButton | null) => {
       useSubmitBehavior: true,
       onClick: save,
     }),
-    // a family that is not saved yet cannot be deleted
-    ...(button
-      ? [
-          action('deleteFamily', 'attendee-form-submits family-delete-button', {
-            text: 'Delete Family, Places, Relationships',
-            icon: 'trash',
-            hint: 'delete the Family with their places & marital relationships.',
-            type: 'danger',
-            useSubmitBehavior: false,
-            onClick: remove,
-          }),
-        ]
-      : []),
+    // a family that is not saved yet cannot be deleted; its cell stays empty
+    button
+      ? action('deleteFamily', 'attendee-form-submits family-delete-button', {
+          text: 'Delete Family, Places, Relationships',
+          icon: 'trash',
+          hint: 'delete the Family with their places & marital relationships.',
+          type: 'danger',
+          useSubmitBehavior: false,
+          onClick: remove,
+        })
+      : { colSpan: 1, itemType: 'empty' as const },
     {
       colSpan: 1,
       name: 'familyMemberCount',
