@@ -133,6 +133,11 @@ export function setAssemblyValue(newData: Record<string, any>, value: number) {
   newData.team = null;
 }
 
+/** 21.2 left an empty value's cell empty in the Excel file; exceljs would store an empty text in it. */
+export function blankEmptyCell({ excelCell }: { excelCell?: { value?: unknown } }) {
+  if (excelCell && excelCell.value === '') excelCell.value = null;
+}
+
 /** Two ticked rows that belong to two people. */
 export function peopleToMerge(rows: { attendee_id: string }[]): [string, string] | null {
   const people = Array.from(new Set(rows.map((row) => row.attendee_id)));

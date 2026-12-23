@@ -6,7 +6,7 @@ import CustomStore from 'devextreme/data/custom_store';
 import notify from 'devextreme/ui/notify';
 import { accessItemFromSessionStorage, filterDevExtremeArgs } from '../../shared/utilities';
 import { assembliesOf, queryDate, setAssemblyValue, setMeetValue } from '../logic';
-import { get, withLoadOptions, write } from '../api';
+import { get, timeout, withLoadOptions, write } from '../api';
 import { OPTIONS_KEY, type Filters } from './useFilters';
 import type { Dataset } from '../types';
 
@@ -15,8 +15,6 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' };
 
 const toast = (message: string, type: 'success' | 'info') =>
   notify({ message, position: { my: 'center', at: 'center', of: window } }, type, 2000);
-
-const timeout = (milliseconds: number) => ({ signal: AbortSignal.timeout(milliseconds) });
 
 const page = (result: any) => ({
   data: result.data,

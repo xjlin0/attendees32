@@ -83,7 +83,12 @@ export function useFilters(
   function onMeetsLoaded() {
     meetGroups = meetsSource.items() as TagGroup[];
     rules.value = addMeetRules(rules.value, meetGroups);
-    if (!meetsAsked) return;
+    if (!meetsAsked) {
+      // The box reloads its list when it is cleared. With no meet chosen, every character is
+      // offered again, as the legacy page asked for the characters after every load of the meets.
+      if (!meets.value.length) reloadCharacters();
+      return;
+    }
     meetsAsked = false;
     setMeets([...(stored('selectedMeetSlugs') || [])]);
     reloadCharacters();
