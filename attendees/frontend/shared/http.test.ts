@@ -31,6 +31,13 @@ describe('request', () => {
     expect(fetch.mock.calls[1][1].headers['X-CSRFToken']).toBe('tok');
   });
 
+  it('rejects the sign-in page an expired session is redirected to', async () => {
+    const signIn = new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    Object.defineProperties(signIn, { redirected: { value: true }, url: { value: 'http://x/accounts/login/?next=/a' } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(signIn));
+    await expect(request('/a')).rejects.toMatchObject({ status: 401 });
+  });
+
   it('rejects with the server’s own reason', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ detail: 'no such record' }, 404)));
     await expect(request('/a')).rejects.toEqual(expect.any(HttpError));

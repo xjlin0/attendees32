@@ -25,6 +25,7 @@
     :group-panel="GROUP_PANEL"
     :search-panel="searchPanel"
     :column-chooser="COLUMN_CHOOSER"
+    @initialized="onGridInitialized"
     @exporting="onExporting"
     @option-changed="onOptionChanged"
     @toolbar-preparing="onToolbarPreparing"
@@ -98,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import { exportSelectionAsHeld } from '../../shared/occasionUi';
 /**
  * The rosters DataGrid: attendees down, gatherings across. Static options are props; the gathering
  * columns, their footer and the remote data source are built from each load and set on the instance in
@@ -539,6 +541,8 @@ const stateStoring = {
   type: 'sessionStorage' as const,
   storageKey: utilities().datagridStorageKeys.rostersListView,
 };
+// Export the selected rows as the grid holds them: asked by id, this endpoint's answer leaves them out.
+const onGridInitialized = (e: any) => exportSelectionAsHeld(e.component);
 const EXPORT = {
   enabled: true,
   allowExportSelectedData: true, // needs selection mode

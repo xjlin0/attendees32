@@ -73,6 +73,7 @@
       :on-editing-start="startEditing"
       :on-cell-prepared="titleHeader"
       :on-exporting="exportGrid"
+      :on-initialized="onGridInitialized"
     >
       <DxEditing
         mode="popup"
@@ -102,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { exportSelectionAsHeld } from '../shared/occasionUi';
 /** One person's schedule: their attendances across meets, editable by those allowed to. */
 import { onMounted, ref } from 'vue';
 import { DxButton } from 'devextreme-vue/button';
@@ -373,6 +375,7 @@ const attendances = {
 
 // ---------------------------------------------------------------- grid
 
+const onGridInitialized = (e: any) => exportSelectionAsHeld(e.component);
 const exportOptions = { enabled: true, allowExportSelectedData: true };
 const selection = { mode: 'multiple' as const, showCheckBoxesMode: 'onLongTap' as const };
 const searchPanel = { visible: true, width: 150, placeholder: 'search name or activities ...' };
