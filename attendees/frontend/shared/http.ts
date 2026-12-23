@@ -17,7 +17,12 @@ export function toParams(data: Record<string, any>): URLSearchParams {
   const params = new URLSearchParams();
   const walk = (prefix: string, value: any) => {
     if (Array.isArray(value)) {
-      value.forEach((v, i) => walk(`${prefix}[${v !== null && typeof v === 'object' ? i : ''}]`, v));
+      // A key that already ends in `[]` ("meets[]") is repeated as it is, not given a second pair.
+      value.forEach((v, i) =>
+        prefix.endsWith('[]')
+          ? params.append(prefix, v === null || v === undefined ? '' : String(v))
+          : walk(`${prefix}[${v !== null && typeof v === 'object' ? i : ''}]`, v),
+      );
     } else if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
       Object.entries(value).forEach(([k, v]) => walk(`${prefix}[${k}]`, v));
     } else {
