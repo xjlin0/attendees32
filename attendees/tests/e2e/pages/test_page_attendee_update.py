@@ -1,5 +1,7 @@
 """The attendee_update page against the golden congregation."""
 
+import re
+
 import pytest
 
 from attendees.persons.models import Attendee
@@ -59,6 +61,23 @@ class TestAttendeeUpdate:
         assert "已受洗 baptized" in response.context["pasts_to_add"]
         assert response.context["family_category_id"] == 0
 
+    def test_the_page_is_the_vue_bundle(self, golden, login):
+        client = login("golden_data_organizer")
+
+        html = client.get(f"/persons/attendee/{golden.attendee('chen_grace').id}").content.decode()
+
+        assert "js/bundles/attendee.bundle.js" in html
+        assert "attendee_update_view.js" not in html
+        assert not re.search(r"<script[^>]*jquery", html, re.IGNORECASE)
+        # what the Vue page reads is left outside the element it takes over
+        for script_id in (
+            "user-organization-divisions",
+            "organization-pasts-to-add",
+            "organization-grade-converter",
+        ):
+            assert html.index(script_id) < html.index('id="app"')
+        assert html.index('name="csrfmiddlewaretoken"') < html.index('id="app"')
+
     def test_a_link_to_a_merged_away_record_opens_the_one_that_holds_it(self, golden, login):
         primary, duplicate = _twins(golden)
         AttendeeMergeService.merge(duplicate, primary)
@@ -84,9 +103,10 @@ class TestAttendeeUpdate:
         html = response.content.decode()
         assert "You followed a link to a record that was merged into this one" in html
         assert "Ava Chen" in html
-        assert "merged ×1" in html
+        # the chip and the merge button are drawn by the page from these
+        assert 'data-merged-count="1"' in html
         assert "Undo merge" in html
-        assert "Merge with another record" in html
+        assert 'data-can-merge="1"' in html
 
     def test_a_member_gets_no_merge_controls(self, golden, login):
         client = login("golden_member")
@@ -96,7 +116,7 @@ class TestAttendeeUpdate:
         assert response.status_code == 200
         assert response.context["can_merge"] is False
         assert response.context["merged_from"] == []
-        assert "Merge with another record" not in response.content.decode()
+        assert "data-can-merge" not in response.content.decode()
 
     def test_a_member_sees_no_merges(self, golden, login):
         member = golden.attendee("chen_zhiming")
@@ -109,7 +129,7 @@ class TestAttendeeUpdate:
         assert response.status_code == 200
         assert response.context["merged_from"] == []
         html = response.content.decode()
-        assert "merged ×" not in html
+        assert "data-merged-count" not in html
         assert "You followed a link" not in html
 
     def test_the_new_person_page_carries_no_merges(self, golden, login):
@@ -121,7 +141,7 @@ class TestAttendeeUpdate:
 
         assert response.status_code == 200
         assert response.context["merged_from"] == []
-        assert "merged ×" not in response.content.decode()
+        assert "data-merged-count" not in response.content.decode()
 
     def test_the_chip_counts_the_merges_and_the_list_says_what_each_brought(self, golden, login):
         primary, first = _twins(golden)
@@ -135,7 +155,7 @@ class TestAttendeeUpdate:
         response = client.get(f"/persons/attendee/{primary.id}")
 
         html = response.content.decode()
-        assert "merged ×2" in html
+        assert 'data-merged-count="2"' in html
         # No link was followed, so no notice; the list has one Undo per merge.
         assert "You followed a link" not in html
         assert html.count("Undo merge") == 2

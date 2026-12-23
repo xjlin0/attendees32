@@ -12,16 +12,21 @@ export const csrfToken = (): string =>
   document.querySelector<HTMLInputElement>('input[name="csrfmiddlewaretoken"]')?.value ||
   decodeURIComponent(/(?:^|; )csrftoken=([^;]*)/.exec(document.cookie)?.[1] || '');
 
-/** jQuery.param: `{a: [1], b: {c: 2}}` -> `a[]=1&b[c]=2`. Server code was written against this shape. */
+/** jQuery.param: `{a: [1], 'd[]': [3], b: {c: 2}}` -> `a[]=1&d[]=3&b[c]=2`. Server code was written against this shape. */
 export function toParams(data: Record<string, any>): URLSearchParams {
   const params = new URLSearchParams();
+  const append = (key: string, value: any) =>
+    params.append(key, value === null || value === undefined ? '' : value instanceof Date ? value.toISOString() : String(value));
   const walk = (prefix: string, value: any) => {
     if (Array.isArray(value)) {
-      value.forEach((v, i) => walk(`${prefix}[${v !== null && typeof v === 'object' ? i : ''}]`, v));
+      // a key already written as `name[]` takes its elements as they are, as jQuery did
+      value.forEach((v, i) =>
+        prefix.endsWith('[]') ? append(prefix, v) : walk(`${prefix}[${v !== null && typeof v === 'object' ? i : ''}]`, v),
+      );
     } else if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
       Object.entries(value).forEach(([k, v]) => walk(`${prefix}[${k}]`, v));
     } else {
-      params.append(prefix, value === null || value === undefined ? '' : value instanceof Date ? value.toISOString() : String(value));
+      append(prefix, value);
     }
   };
   Object.entries(data).forEach(([k, v]) => v !== undefined && walk(k, v));
