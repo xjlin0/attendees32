@@ -13,3 +13,7 @@ class TestDirectoryPrintConfiguration:
         names = {division["display_name"] for division in response.context["divisions"]}
         assert "中文部" in names and "The Crossing" in names
         assert response.context["organization_direct_meet"] == 8
+        body = response.content.decode()
+        assert 'id="directory-divisions"' in body
+        assert "js/bundles/directory_print_configuration.bundle.js" in body
+        assert 'data-can-print="true"' in body
