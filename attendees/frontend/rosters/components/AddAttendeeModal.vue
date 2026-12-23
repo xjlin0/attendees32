@@ -237,12 +237,10 @@ import CompanionFormCard from './CompanionFormCard.vue';
 const props = defineProps<{
   endpoints: Endpoints;
   filterData: FilterState;
-  gridInstanceRef: any;
   loadData: (targetAttendeeId?: any, gatheringId?: any) => Promise<any> | void;
   getHighlightedGathering?: () => any;
-  highlightGatheringColumn?: (colIndex: number) => void;
   setLastNewcomer?: (newcomer: any) => void;
-  locateAttendeeInGrid?: (attendee: any) => void;
+  locateAttendeeInGrid: (attendee: any) => void;
 }>();
 
 // Form management composable
@@ -680,52 +678,9 @@ const unlinkCandidate = async (item: any) => {
  * Locates a candidate attendee inside the main DataGrid without polluting the search bar.
  * @param cand Candidate object.
  */
-const locateCandidateInRoster = async (cand: any) => {
+const locateCandidateInRoster = (cand: any) => {
   close();
-  if (typeof props.locateAttendeeInGrid === 'function') {
-    props.locateAttendeeInGrid(cand);
-    return;
-  }
-
-  const grid = (props.gridInstanceRef && typeof props.gridInstanceRef.searchByText === 'function')
-    ? props.gridInstanceRef
-    : (props.gridInstanceRef?.value && typeof props.gridInstanceRef.value.searchByText === 'function')
-      ? props.gridInstanceRef.value
-      : (window as any).DevExpress?.ui?.dxDataGrid?.getInstance(document.getElementById('rosters-datagrid-container'));
-
-  const candId = cand.attending_id || cand.id;
-  const targetName = (cand.name || `${cand.first_name || ''} ${cand.last_name || ''}`).replace(/\s+/g, ' ').trim();
-
-  if (grid && typeof grid.searchByText === 'function') {
-    const onContentReady = () => {
-      grid.off('contentReady', onContentReady);
-      setTimeout(() => {
-        if (candId && typeof grid.selectRows === 'function') {
-          grid.selectRows([candId], false);
-        }
-        if (candId && typeof grid.getRowIndexByKey === 'function') {
-          const rIdx = grid.getRowIndexByKey(candId);
-          if (rIdx >= 0 && typeof grid.getRowElement === 'function') {
-            const rowEl = grid.getRowElement(rIdx);
-            const domEl = rowEl && (rowEl[0] || (rowEl.length ? rowEl[0] : rowEl));
-            if (domEl) {
-              if (typeof domEl.scrollIntoView === 'function') {
-                domEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-              domEl.classList.add('roster-row-newly-added');
-              setTimeout(() => domEl.classList.remove('roster-row-newly-added'), 3500);
-            }
-          }
-        }
-      }, 100);
-    };
-    grid.on('contentReady', onContentReady);
-    grid.searchByText(targetName);
-    notify(`Filtered roster for: ${targetName}`, 'info', SUCCESS_NOTIFY_TIME);
-    return;
-  }
-
-  notify(`Located: ${targetName}`, 'info', SUCCESS_NOTIFY_TIME);
+  props.locateAttendeeInGrid(cand);
 };
 
 /**
