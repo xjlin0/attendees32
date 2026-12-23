@@ -5,9 +5,9 @@ export interface Division {
 
 export interface DirectoryValues {
   directoryHeader: string;
-  pageBreaksBeforeIndex: string | number;
+  pageBreaksBeforeIndex: string;
   indexHeader: string;
-  indexRowPerPage: string | number;
+  indexRowPerPage: string;
   divisionSelector: string[];
 }
 
