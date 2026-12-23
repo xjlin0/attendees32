@@ -3,8 +3,9 @@
  * `X-Requested-With`, and writes need the CSRF token, so every call goes through here.
  */
 export class HttpError extends Error {
-  constructor(public status: number, public body: any, public url: string) {
-    super((body && (body.detail || body.primary)) || `${status} ${url}`);
+  // Not named `url`: DevExtreme grids print an error's `url` as a link to its documentation.
+  constructor(public status: number, public body: any, public requestUrl: string) {
+    super((body && (body.detail || body.primary)) || `${status} ${requestUrl}`);
   }
 }
 
@@ -74,5 +75,10 @@ export async function request<T = any>(url: string, options: RequestOptions = {}
   let parsed: any = text;
   if (text && (response.headers.get('content-type') || '').includes('json')) parsed = JSON.parse(text);
   if (!response.ok) throw new HttpError(response.status, parsed, url);
+  // An expired session redirects to the sign-in page, which arrives as a 200. jQuery failed to parse it as
+  // JSON and reported an error; do not hand it to the caller as data.
+  if (response.redirected && new URL(response.url).pathname.includes('/accounts/login')) {
+    throw new HttpError(401, 'Your session has ended. Please sign in again.', url);
+  }
   return parsed as T;
 }
