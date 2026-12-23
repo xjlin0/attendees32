@@ -161,9 +161,9 @@ test.describe('somebody takes the data away with them', () => {
     const download = page.waitForEvent('download', { timeout: 30_000 });
     // The toolbar button is labelled by its hint; with
     // allowExportSelectedData on it opens a menu rather than exporting at once.
+    // DevExtreme 23.2 labels that button's role element "dropdownbutton" (21.2 said "export-to").
     await page
-      .locator('div.dataAttendees')
-      .getByRole('button', { name: 'export-to' })
+      .locator('div.dataAttendees .dx-datagrid-export-button')
       .first()
       .click();
     const exportAll = page.locator('.dx-menu-item, .dx-item', {
