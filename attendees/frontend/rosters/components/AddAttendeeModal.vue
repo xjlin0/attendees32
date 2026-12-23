@@ -426,7 +426,9 @@ const onMeetChange = async () => {
   resetForm(meetDivisionId.value, divisionsList.value, rawRelationsList.value, familyRelationsList.value, isKidMeet.value);
 
   const m = currentMeet.value;
-  const gatherings = await loadMeetGatherings(selectedMeetSlug.value, m ? m.id : null, props.endpoints.gatherings);
+  const slug = selectedMeetSlug.value;
+  const gatherings = await loadMeetGatherings(slug, m ? m.id : null, props.endpoints.gatherings);
+  if (slug !== selectedMeetSlug.value) return;
   meetGatherings.value = gatherings;
   selectedGatheringId.value = gatheringOptionValue(getUpcomingOrOngoingGathering(gatherings));
 };

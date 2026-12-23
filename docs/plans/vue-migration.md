@@ -85,7 +85,7 @@ components/SignaturePopup     signature pad
 components/AttendingMeet*     enrollment dialog
 components/AddAttendeeModal   search first, then register a new attendee
 composables/*.ts              requests (use*.ts) and pure rules (attendance, gridColumns,
-                              rosterFilter, attendingMeets, contacts), with tests
+                              rosterFilter, gatherings, attendingMeets, contacts), with tests
 ```
 
 ### 4.2 What it does
@@ -102,13 +102,15 @@ composables/*.ts              requests (use*.ts) and pure rules (attendance, gri
 - **Enrollment dialog.** Opened from the attendee's name: one tab per enrollment, Save and End.
 - **Add attendee.** Search by name, phone, email or guardian first. If nobody matches, register one or
   several attendees with companions, and check them in. The newcomer shows in the footer, from where
-  they can be located in the grid.
+  they can be located in the grid. The gathering preselected is the highlighted column, else the
+  ongoing or latest one that already exists. Changing the target meet starts the search over.
 - **Polling.** Every 15 seconds while a shown gathering runs (15 minutes before start to 15 minutes
   after finish), unless the tab is hidden or `Attendees.utilities.editingEnabled` is set (signature,
   enrollment or add-attendee popup open, or a check-in in flight).
 - **Export and reset.** Excel export of the shown or selected rows. A toolbar button resets sorting,
   grouping, columns and filter after a confirmation.
 - **Permissions.** Users who may not write see "Editing forbidden", no add button and no inline editors.
+  The Check In and Out buttons and the enrollment dialog stay; the server decides what it accepts.
 
 ### 4.3 Server side
 
@@ -139,3 +141,4 @@ These behave as they did before the Rosters page was moved to components:
 - With two meets selected, the first click on a team or character value can close its list at once.
 - A first check-in that requires a signature fails on the server: `AttendanceSerializer` handles
   `encoded_file` on update only.
+- "Export selected rows" writes the header and the totals, without the selected rows.
