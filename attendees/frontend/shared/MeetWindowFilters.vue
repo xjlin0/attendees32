@@ -182,7 +182,7 @@ defineExpose({
 </script>
 
 <template>
-  <form class="filters-dxform" @submit.prevent>
+  <form class="filters-dxform meet-window-filters" @submit.prevent>
     <div class="row">
       <div class="col-3 filter-from">
         <label class="dx-field-item-label-text">From (mm/dd/yyyy):</label>
@@ -243,17 +243,20 @@ defineExpose({
   </form>
 </template>
 
-<!-- Not scoped: the slot content is styled the same way. -->
+<!--
+  Not scoped, as the slot content is styled the same way. Every page shares one stylesheet, so the
+  rules hang off this component's own class rather than `filters-dxform`, which other pages use.
+-->
 <style>
-.filters-dxform {
+.meet-window-filters {
   margin-bottom: 10px;
   font-size: 12px;
 }
-.filters-dxform .row {
+.meet-window-filters .row {
   --bs-gutter-x: 30px;
   row-gap: 10px;
 }
-.filters-dxform label {
+.meet-window-filters label {
   display: block;
   padding-bottom: 2px;
 }
