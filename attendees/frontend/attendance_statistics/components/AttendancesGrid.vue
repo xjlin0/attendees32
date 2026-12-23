@@ -75,7 +75,6 @@ const onExporting = async (e: any) => {
   await exportDataGrid({
     component: e.component,
     worksheet: workbook.addWorksheet('Sheet'),
-    autoFilterEnabled: true,
     selectedRowsOnly: e.selectedRowsOnly,
   });
   const buffer = await workbook.xlsx.writeBuffer();

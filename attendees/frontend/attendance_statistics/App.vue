@@ -353,24 +353,29 @@ const items = [
 
   <form class="filters-dxform" @submit.prevent>
     <DxForm ref="formRef" :col-count="12" :items="items" :validation-group="VALIDATION_GROUP">
-      <template #meetsField>
+      <template #meetsField="{ data }">
         <div>
-          <DxTagBox
-            :value="meets"
-            :data-source="meetsDataSource"
-            value-expr="slug"
-            display-expr="display_name"
-            :show-clear-button="true"
-            :search-enabled="false"
-            :grouped="true"
-            :buttons="meetsButtons"
-            @initialized="onMeetsInitialized"
-            @value-changed="onMeetsChanged"
-          >
-            <DxValidator :validation-group="VALIDATION_GROUP">
-              <DxRequiredRule message="Required" />
-            </DxValidator>
-          </DxTagBox>
+          <!-- The tag box must not be the first child: on laying out again DxForm would replace its
+               "Required" rule with one saying "... is required". -->
+          <div>
+            <DxTagBox
+              :input-attr="data.editorOptions.inputAttr"
+              :value="meets"
+              :data-source="meetsDataSource"
+              value-expr="slug"
+              display-expr="display_name"
+              :show-clear-button="true"
+              :search-enabled="false"
+              :grouped="true"
+              :buttons="meetsButtons"
+              @initialized="onMeetsInitialized"
+              @value-changed="onMeetsChanged"
+            >
+              <DxValidator :validation-group="VALIDATION_GROUP">
+                <DxRequiredRule message="Required" />
+              </DxValidator>
+            </DxTagBox>
+          </div>
           <div class="dx-field-item-help-text">{{ meetHelpText }}</div>
         </div>
       </template>

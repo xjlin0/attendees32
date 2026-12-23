@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toParams } from './http';
-import { markAllDay, occurrenceParams, paintAppointment, watchViewSwitcher } from './occurrences';
+import { markAllDay, occurrenceParams, occurrenceStore, paintAppointment, watchViewSwitcher } from './occurrences';
 
 const scheduler = {
   getStartViewDate: () => new Date('2026-03-01T08:00:00Z'),
@@ -24,6 +24,23 @@ describe('occurrenceParams', () => {
     const search = { searchValue: 'a', searchOperation: 'contains', searchExpr: 'name' };
     expect(query(occurrenceParams(null, search))).toContain('searchValue=a&searchOperation=contains&searchExpr=name');
     expect(query(occurrenceParams(null, { searchValue: null, searchOperation: 'contains' }))).not.toContain('search');
+  });
+});
+
+describe('occurrenceStore', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('loads the listed occurrences, and one of them by its key', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      const body = url.includes('?') ? { data: [{ id: 7, description: 'allDay: Easter' }] } : { id: 7 };
+      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    });
+    const store = occurrenceStore('/occurrences/', () => ({ take: 9999 }));
+    expect(await store.load()).toEqual([{ id: 7, description: 'allDay: Easter', allDay: true }]);
+    expect(await store.byKey(7)).toEqual({ id: 7 });
+    expect(urls).toEqual(['/occurrences/?take=9999', '/occurrences/7/']);
   });
 });
 
