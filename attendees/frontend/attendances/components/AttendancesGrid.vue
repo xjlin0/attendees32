@@ -138,7 +138,12 @@ const columns = [
 const gridOptions = {
   dataSource: { store: stores.attendances },
   columns,
-  export: { enabled: true, allowExportSelectedData: true },
+  export: {
+    enabled: true,
+    allowExportSelectedData: true,
+    // The menu as it read before; DevExtreme 23 appends "to Excel" by default.
+    texts: { exportAll: 'Export all data', exportSelectedRows: 'Export selected rows' },
+  },
   onExporting: exportGridToExcel,
   selection: { mode: 'multiple', showCheckBoxesMode: 'onLongTap' },
   searchPanel: { visible: true, width: 150, placeholder: 'search name or activities ...' },
