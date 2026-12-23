@@ -308,8 +308,8 @@ async function loadAttendances(loadOptions: any) {
   } catch {
     throw new Error('Data Loading Error for attendances datagrid, probably time out?');
   }
-  // Fresh rows say themselves what is checked, so forget what was assumed for the old ones.
-  Object.keys(showCheckOut).forEach((id) => delete showCheckOut[Number(id)]);
+  // Fresh rows say themselves what is checked and signed, so forget what was assumed for the old ones.
+  [showCheckOut, signatureFiles].forEach((assumed) => Object.keys(assumed).forEach((id) => delete assumed[Number(id)]));
   return { data: result.data, totalCount: result.totalCount, summary: result.summary, groupCount: result.groupCount };
 }
 

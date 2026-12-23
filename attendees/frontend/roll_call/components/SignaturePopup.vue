@@ -110,5 +110,6 @@ defineExpose({ open });
 /* The bundle has one stylesheet for every page; keep the multi-date rosters' dashed pad off this one. */
 canvas.signature.signature {
   border: 0;
+  cursor: auto;
 }
 </style>
