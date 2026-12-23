@@ -12,6 +12,16 @@ export function withLoadOptions(args: Record<string, any>, loadOptions: Record<s
   return args;
 }
 
+/**
+ * jQuery's `timeout`: the request is aborted after so long. Not `AbortSignal.timeout`, which Safari
+ * only has from 16; there every list load would have failed before it was sent.
+ */
+export function timeout(milliseconds: number): { signal: AbortSignal } {
+  const abort = new AbortController();
+  setTimeout(() => abort.abort(), milliseconds);
+  return { signal: abort.signal };
+}
+
 /** GET with a query string, built as jQuery built it (`undefined` left out, `null` sent empty). */
 export const get = <T = any>(url: string, data?: Record<string, any>, options: RequestOptions = {}): Promise<T> =>
   request<T>(url, { ...options, data });

@@ -1,10 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-  DEFAULT_MEET_HELP, NO_SCHEDULE_HELP, addMeetRules, allSlugs, assembliesOf, finishAfter, fromIsValid,
+  DEFAULT_MEET_HELP, NO_SCHEDULE_HELP, addMeetRules, allSlugs, assembliesOf, blankEmptyCell, finishAfter, fromIsValid,
   initialFrom, initialTill, meetHelpText, newAttendeeHref, newRow, peopleToMerge, queryDate,
   setAssemblyValue, setMeetValue, tillIsValid,
 } from './logic';
-import { get, withLoadOptions, write } from './api';
+import { get, timeout, withLoadOptions, write } from './api';
 
 const NOW = new Date('2026-03-04T05:06:07.890Z');
 const GROUPS = [
@@ -146,5 +146,26 @@ describe('requests', () => {
   it('reports a refused write by its status text', async () => {
     stub({ detail: 'no' }, 400);
     await expect(write('/api/1/', { method: 'PATCH', json: {} })).rejects.toThrow('Bad Request');
+  });
+});
+
+describe('the Excel file', () => {
+  it('leaves the cell of an empty value empty, and keeps every other value', () => {
+    const values = ['', 'Youth', 0, null];
+    const cells = values.map((value) => ({ value: value as unknown }));
+    cells.forEach((excelCell) => blankEmptyCell({ excelCell }));
+    expect(cells.map((cell) => cell.value)).toEqual([null, 'Youth', 0, null]);
+  });
+});
+
+describe('request timeout', () => {
+  it('aborts the request once the time is up, without AbortSignal.timeout', () => {
+    vi.useFakeTimers();
+    const { signal } = timeout(5000);
+    vi.advanceTimersByTime(4999);
+    expect(signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(signal.aborted).toBe(true);
+    vi.useRealTimers();
   });
 });

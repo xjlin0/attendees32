@@ -46,7 +46,7 @@ import { ref } from 'vue';
 import { DxDataGrid, DxEditing } from 'devextreme-vue/data-grid';
 import { exportDataGrid } from 'devextreme/excel_exporter';
 import { datagridStorageKeys } from '../../shared/utilities';
-import { newRow, peopleToMerge } from '../logic';
+import { blankEmptyCell, newRow, peopleToMerge } from '../logic';
 import type { MeetRules } from '../types';
 
 const props = defineProps<{
@@ -229,6 +229,7 @@ async function onExporting(e: any) {
     worksheet: workbook.addWorksheet('Sheet'),
     selectedRowsOnly: e.selectedRowsOnly,
     autoFilterEnabled: false,
+    customizeCell: blankEmptyCell,
   });
   const buffer = await workbook.xlsx.writeBuffer();
   saveAs(new Blob([buffer], { type: 'application/octet-stream' }), 'DataGrid.xlsx');

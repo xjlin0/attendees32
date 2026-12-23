@@ -60,6 +60,23 @@ describe('useFilters', () => {
     expect(filters.characters.value).toEqual(['student']);
   });
 
+  it('offers every character again once the meet box is cleared and reloads its list', async () => {
+    const { filters } = start();
+    await filters.meetsSource.load();
+    await settle();
+    filters.setMeets(['youth']);
+    await settle();
+    filters.setCharacters(['student']);
+
+    filters.setMeets([]);
+    urls = [];
+    await filters.meetsSource.load(); // the widget's own load after "clear"
+    await settle();
+
+    expect(urls.filter((url) => url.startsWith('/characters/'))).toEqual(['/characters/?take=9999&grouping=assembly_name']);
+    expect(filters.characters.value).toEqual(['student']); // the chosen characters stay
+  });
+
   it('empties the characters when other meets are chosen', async () => {
     const { hooks, filters } = start();
     filters.setMeets(['youth']);
