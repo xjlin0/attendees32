@@ -5,9 +5,14 @@ const reply = (body: any, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('toParams', () => {
-  it('encodes the way jQuery.param did', () => {
+  it('encodes the way jQuery's param did', () => {
     expect(decodeURIComponent(toParams({ a: [1, 2], b: { c: 3 }, d: null, e: undefined }).toString()))
       .toBe('a[]=1&a[]=2&b[c]=3&d=');
+  });
+
+  it('does not double the brackets of a key that already has them', () => {
+    expect(decodeURIComponent(toParams({ 'meets[]': ['x', 'y'], 'assemblies[]': 1 }).toString()))
+      .toBe('meets[]=x&meets[]=y&assemblies[]=1');
   });
 });
 

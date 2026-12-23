@@ -12,7 +12,7 @@ export const csrfToken = (): string =>
   document.querySelector<HTMLInputElement>('input[name="csrfmiddlewaretoken"]')?.value ||
   decodeURIComponent(/(?:^|; )csrftoken=([^;]*)/.exec(document.cookie)?.[1] || '');
 
-/** jQuery.param: `{a: [1], 'd[]': [3], b: {c: 2}}` -> `a[]=1&d[]=3&b[c]=2`. Server code was written against this shape. */
+/** jQuery's param encoding: `{a: [1], 'd[]': [3], b: {c: 2}}` -> `a[]=1&d[]=3&b[c]=2`. Server code was written against this shape. */
 export function toParams(data: Record<string, any>): URLSearchParams {
   const params = new URLSearchParams();
   const append = (key: string, value: any) =>
