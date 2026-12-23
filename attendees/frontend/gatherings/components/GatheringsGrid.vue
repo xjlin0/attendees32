@@ -3,7 +3,7 @@ import { DxDataGrid } from 'devextreme-vue/data-grid';
 import { request } from '../../shared/http';
 import { datagridStorageKeys, getEditingEnabled } from '../../shared/utilities';
 import { defaultFinish, responseText, type Meet } from '../../shared/occasionLogic';
-import { centeredNotify, exportGridToExcel } from '../../shared/occasionUi';
+import { centeredNotify, exportGridToExcel, exportSelectionAsHeld } from '../../shared/occasionUi';
 import { createGatheringStores, type GatheringEndpoints, type GridFilters } from '../composables/gatheringStores';
 
 const props = defineProps<{
@@ -250,6 +250,7 @@ const gridOptions = {
   },
   onInitialized: (e: any) => {
     grid = e.component;
+    exportSelectionAsHeld(grid);
   },
   onCellClick: (e: any) => {
     if (e.rowType === 'data' && e.column.dataField === 'display_name') e.component.editRow(e.row.rowIndex);
