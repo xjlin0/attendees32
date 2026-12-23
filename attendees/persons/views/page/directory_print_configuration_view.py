@@ -21,9 +21,9 @@ class DirectoryPrintConfigurationView(RouteGuard, ListView):
         context.update({
             'pdf_url': '/persons/directory_report/',
             'organization_direct_meet': self.request.user.organization.infos.get("settings", {}).get("default_directory_meet"),
-            "divisions": Division.objects.filter(
+            "divisions": list(Division.objects.filter(
                         organization=self.request.user.attendee.division.organization if hasattr(self.request.user, 'attendee') else self.request.user.organization,
-                    ).values("id", "display_name"),
+                    ).values("id", "display_name")),
         })
         return context
 
