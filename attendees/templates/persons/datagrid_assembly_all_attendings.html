@@ -1,122 +1,24 @@
-{% extends "base.html" %}
+{% extends "base_without_jquery.html" %}
 {% load static i18n %}
 {% block title %}
   leader list
 {% endblock title %}
 
-{% block extra_css %}
-  <link rel="stylesheet"
-        href="{% static 'select2-bootstrap4-theme/select2.min.css' %}">
-
-  <link rel="stylesheet"
-        href="{% static 'select2-bootstrap4-theme/select2-bootstrap4.min.css' %}">
-
-  <link rel="stylesheet"
-        href="{% static 'devextreme/dx.light.compact.min.css' %}">
-{% endblock extra_css %}
-
 {% block extra_head %}
-  <script defer
-          type="text/javascript"
-          src="https://cdn3.devexpress.com/jslib/21.2.11/js/dx.web.js"
-          integrity="sha384-209QJH8lCoDrB70trdPkGFr84168dIgFO2IYDKFYUv73DqCa161cBayeTRYdzjSp"
-          crossorigin="anonymous">
+  <script type="module"
+          src="{% static 'js/bundles/datagrid_assembly_all_attendings.bundle.js' %}">
   </script>
-
-  <script defer
-          type="text/javascript"
-          src="{% static 'select2-bootstrap4-theme/select2.full.min.js' %}"
-          integrity="sha256-XG/auAy4aieWldzMImofrFDiySK+pwJC7aoo9St7rS0="
-          crossorigin="anonymous">
-  </script>
-
-  <script defer
-          type="text/javascript"
-          src="{% static 'js/persons/datagrid_assembly_all_attendings.js' %}">
-  </script>
-
 {% endblock extra_head %}
 
 {% block content %}
+<div id="app"
+     data-teams-endpoint="{{ teams_endpoint }}"
+     data-gatherings-endpoint="{{ gatherings_endpoint }}"
+     data-characters-endpoint="{{ characters_endpoint }}"
+     data-attendings-endpoint="{{ attendings_endpoint }}"
+     data-attendees-endpoint="{{ attendees_endpoint }}"
+     data-attendances-endpoint="{{ attendances_endpoint }}">
+</div>
 {{ available_meets_json|json_script:"organization-available-meets" }}
-<!--{{ available_characters_json|json_script:"organization-available-characters" }}-->
-  <h3>
-    Attending of people by groups (prefiltered by assembly, but filename/url suggest all assemblies) [This table looks good for browsing but hard for editing UI]
-  </h3>
-
-  <form class="d-flex flex-wrap attendings-filter"
-        data-url="{{request.get_full_path}}">
-
-    <div class="form-group d-flex flex-column col-6">
-      <label class="control-label"
-             for="filter-meets">
-        Select activities(meets):
-      </label>
-      <div class="input-group for-select-all">
-        <select class="form-control filter-meets basic-multiple is-invalid search-filters"
-                data-placeholder="Select at least one meet or no results will be shown"
-                data-allow-clear="true"
-                id="filter-meets"
-                name="meets"
-                multiple="multiple">
-          {% for meet in available_meets %}
-            <option value="{{meet.slug}}"
-                    title="{{meet.slug}}">
-              {{meet.display_name}}
-            </option>
-          {% endfor %}
-        </select>
-        <div class="input-group-append"
-             title="select all items">
-          <div class="input-group-text">
-            <input type="checkbox"
-                   autocomplete="off"
-                   class="select-all">
-            all
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="form-group d-flex flex-column col-6">
-      <label class="control-label"
-             for="filter-characters">
-        Select characters:
-      </label>
-      <div class="input-group for-select-all">
-        <select class="form-control filter-characters basic-multiple search-filters"
-                data-placeholder="Select at least one character or no results will be shown"
-                data-allow-clear="true"
-                id="filter-characters"
-                name="meets"
-                multiple="multiple">
-          {% for character in available_characters %}
-            <option value="{{character.slug}}"
-                    title="{{character.slug}}">
-              {{character.display_name}}
-            </option>
-          {% endfor %}
-        </select>
-        <div class="input-group-append"
-             title="select all items">
-          <div class="input-group-text">
-            <input type="checkbox"
-                   autocomplete="off"
-                   class="select-all">
-            all
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </form>
-
-  <div class="attendings"
-      data-teams-endpoint="{{teams_endpoint}}"
-      data-gatherings-endpoint="{{gatherings_endpoint}}"
-      data-characters-endpoint="{{characters_endpoint}}"
-      data-attendings-endpoint="{{attendings_endpoint}}"
-      data-attendees-endpoint="{{attendees_endpoint}}"
-      data-attendances-endpoint="{{attendances_endpoint}}">
-  </div>
+{{ available_characters_json|json_script:"organization-available-characters" }}
 {% endblock content %}

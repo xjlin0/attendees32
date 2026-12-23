@@ -21,9 +21,8 @@ class ApiUserAssemblyCharactersViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """
-        Todo: this endpoint is used by datagrid_coworker_organization_attendances (no params) and
-              datagrid_attendee_update_view page (with params). Do check if the editor and
-              the editing target relations and permissions
+        Todo: this endpoint is used by the attendee update page (with params). Do check if the editor
+              and the editing target relations and permissions
         :return:
         """
         current_user = self.request.user
