@@ -69,6 +69,12 @@ jobs:
           cache: npm
       - name: Node 24 for the machine's build
         run: npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/node24" node@24.22.3
+      # The pages' bundles are not committed, and the machine gets a copy of this working tree: without this step
+      # every page with a Vue bundle fails to render in the demo.
+      - name: Front-end bundles
+        run: |
+          npm ci
+          npm run build
       - run: npm ci
         working-directory: demo
       # The system image and the downloads, between runs (the build keys the image on what goes into it).
@@ -93,7 +99,6 @@ jobs:
 
       - name: Smoke test the built site in Chromium
         run: |
-          npm ci
           npx playwright install --with-deps chromium
           "$RUNNER_TEMP/node24/node_modules/.bin/node" demo/test/smoke.mjs site --base /${{ github.event.repository.name }}/
 
