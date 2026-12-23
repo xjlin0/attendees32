@@ -41,6 +41,7 @@
 
     {% endcompress css %}
 
+    <link rel="stylesheet" href="{% static 'css/bundles/app.bundle.css' %}">
     {% block bundle_css %}
     {% endblock bundle_css %}
     {% endblock css%}
@@ -60,6 +61,7 @@
       <script defer
               src="{% static 'fontawesome/fontawesome.min.js' %}">
       </script>
+      <script type="module" src="{% static 'js/bundles/site.bundle.js' %}"></script>
     {% endblock javascript %}
 
     {% block extra_head %}

@@ -1,5 +1,6 @@
 import { defineConfig, Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 
 // Plugin to eliminate DevExtreme's legacy 'unload' event listener in DataGrid stateStoring,
@@ -18,8 +19,17 @@ function eliminateUnloadPlugin(): Plugin {
   };
 }
 
+// One entry per page: every attendees/frontend/<name>/main.ts becomes js/bundles/<name>.bundle.js.
+const frontend = resolve(__dirname, 'attendees/frontend');
+const input = Object.fromEntries(
+  readdirSync(frontend, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(resolve(frontend, d.name, 'main.ts')))
+    .map((d) => [d.name, resolve(frontend, d.name, 'main.ts')]),
+);
+
 export default defineConfig({
-  base: '/static/',
+  // Relative, so fonts referenced from the CSS also resolve when the site lives under a path prefix.
+  base: './',
   plugins: [vue(), eliminateUnloadPlugin()],
   resolve: {
     alias: {
@@ -35,24 +45,26 @@ export default defineConfig({
   build: {
     outDir: resolve(__dirname, 'attendees/static'),
     emptyOutDir: false,
+    // One stylesheet for every page, linked by base.html.
+    cssCodeSplit: false,
+    chunkSizeWarningLimit: 2000,
     rollupOptions: {
-      input: {
-        rosters: resolve(__dirname, 'attendees/frontend/rosters/main.ts'),
-        // Add new pages here in the future, e.g.:
-        // gatherings: resolve(__dirname, 'attendees/frontend/gatherings/main.ts'),
-        // attendances: resolve(__dirname, 'attendees/frontend/attendances/main.ts'),
-      },
+      input,
       output: {
         entryFileNames: 'js/bundles/[name].bundle.js',
         chunkFileNames: 'js/bundles/chunks/[name]-[hash].js',
         assetFileNames: (assetInfo) => {
           if (assetInfo.name && assetInfo.name.endsWith('.css')) {
-            return 'css/bundles/[name].bundle[extname]';
+            return 'css/bundles/app.bundle[extname]';
           }
           if (/\.(woff2?|ttf|eot)$/.test(assetInfo.name || '')) {
             return 'fonts/[name][extname]';
           }
           return 'assets/[name]-[hash][extname]';
+        },
+        // DevExtreme and Vue are downloaded once and cached across pages.
+        manualChunks(id: string) {
+          if (/node_modules\/(vue|@vue|devextreme|devextreme-vue|devexpress|inferno|@devextreme)/.test(id)) return 'vendor';
         },
         format: 'es',
       },
