@@ -1,8 +1,8 @@
 # Front end: Vue 3
 
-The front end is moving from jQuery to Vue 3, one page at a time. This document describes how a Vue page
-is built, what each page of the app is for, and what the first migrated page, the multi-date Rosters
-table (`/occasions/rosters/`), does.
+The front end is Vue 3. Every page that runs script has moved off jQuery. This document describes how a Vue
+page is built, what each page of the app is for, and the multi-date Rosters table (`/occasions/rosters/`)
+in detail.
 
 ## 1. Stack
 
@@ -50,25 +50,32 @@ Two things to know about `devextreme-vue`:
 
 ## 3. Pages
 
-The state of each page at the commit that last changed this table.
-
-| URL | Purpose | Front end |
+| Page | Purpose | Bundle (`attendees/frontend/`) |
 |---|---|---|
-| `/occasions/rosters/` | Attendance over several dates, check-in and check-out | Vue (`frontend/rosters`) |
-| `/occasions/roster/` | Roster of one gathering | jQuery |
-| `/occasions/gatherings/` | Gatherings | jQuery |
-| `/occasions/attendances/` | All attendances | jQuery |
-| `/occasions/attendance_statistics/` | Attendance statistics | jQuery |
-| `/occasions/calendars/` | Calendar | jQuery |
-| `/occasions/location_timeline/` | Location timeline | jQuery |
-| `/occasions/<division>/<assembly>/datagrid_assembly_all_attendances/`, `/occasions/datagrid_user_organization_attendances/` | Attendance grids by assembly or person | jQuery |
-| `/persons/attendees/` | All attendees | jQuery |
-| `/persons/attendee/<id>` | One attendee: details, families, merge | jQuery |
-| `/persons/attendingmeets/` | Activity participations | jQuery |
-| `/persons/directory_print_configuration/`, `attendingmeet_print_configuration/` | Print settings | jQuery |
-| `/persons/<division>/<assembly>/datagrid_assembly_all_attendings/` and `datagrid_assembly_data_attendings/` | Attendings by assembly | jQuery |
+| `/occasions/rosters/` | Attendance over several dates, check-in and check-out | `rosters` |
+| `/occasions/roster/` | Roll call of one gathering | `roll_call` |
+| `/occasions/gatherings/` | Gatherings | `gatherings` |
+| `/occasions/attendances/` | All attendances | `attendances` |
+| `/occasions/attendance_statistics/` | Attendance statistics | `attendance_statistics` |
+| `/occasions/calendars/` | Calendar | `calendars` |
+| `/occasions/location_timeline/` | Location timeline | `location_timeline` |
+| `/occasions/datagrid_user_organization_attendances/` | One person’s attendances | `personal_attendances` |
+| `/occasions/<division>/<assembly>/datagrid_assembly_all_attendances/` | Attendances by assembly | `datagrid_assembly_all_attendances` |
+| `/persons/attendees/` | All attendees | `attendees-list` |
+| `/persons/attendee/<id>` | One attendee: details, families, merge | `attendee` |
+| `/persons/attendingmeets/` | Activity participations | `attendingmeets` |
+| `/persons/directory_print_configuration/` | Directory print settings | `directory_print_configuration` |
+| `/persons/attendingmeet_print_configuration/` | Envelope and report settings | `attendingmeet_print_configuration` |
+| `/persons/<division>/<assembly>/datagrid_assembly_all_attendings/` | Attendings by assembly | `datagrid_assembly_all_attendings` |
+| `/persons/<division>/<assembly>/datagrid_assembly_data_attendings/` | Attendings data by assembly | `datagrid_assembly_data_attendings` |
+| The participation report | Pausing members on the printed report | `attendingmeet_report` |
+| Sign-in and account pages | Naming passkeys | `allauth_keyname` |
+| Django admin user list | Database backup | `database_backup` |
+| Every other page | Timezone cookie, highlighted menu item | `site` |
 
-Reports and print previews, account pages and error pages are server-rendered.
+Reports, print previews and error pages are otherwise server-rendered. The GitHub Pages demo
+(`.github/workflows/pages.yml`) runs `npm run build` before it copies the tree, because bundles are not
+committed.
 
 ## 4. Rosters (`/occasions/rosters/`)
 
@@ -141,4 +148,14 @@ These behave as they did before the Rosters page was moved to components:
 - With two meets selected, the first click on a team or character value can close its list at once.
 - A first check-in that requires a signature fails on the server: `AttendanceSerializer` handles
   `encoded_file` on update only.
-- "Export selected rows" writes the header and the totals, without the selected rows.
+
+Elsewhere, kept as the jQuery pages behaved:
+
+- The calendar opens empty until the view or date changes (the first request has no start or end).
+- On attendance statistics, "Till" is saved under one storage key and read from another.
+- The assembly grids show the first 20 rows only.
+- On the participation report, a member unpaused and then edited keeps category 27 until reload, and a
+  refused save still shows the member as unpaused.
+- Unticking "Show paused participations" sends `showPaused=false`, which the server reads as true.
+- `series_gatherings` and `series_attendances` answer 500 for meets without `generate_attendance`.
+- DevExtreme logs warning W0019 because no licence key is configured.
