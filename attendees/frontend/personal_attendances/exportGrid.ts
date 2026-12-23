@@ -6,11 +6,9 @@ import { saveAs } from 'file-saver';
 export async function exportGrid(e: { component: any; selectedRowsOnly?: boolean; cancel?: boolean }): Promise<void> {
   e.cancel = true;
   const workbook = new Workbook();
-  await exportDataGrid({
-    component: e.component,
-    worksheet: workbook.addWorksheet('Sheet'),
-    selectedRowsOnly: e.selectedRowsOnly,
-  });
+  const worksheet = workbook.addWorksheet('Sheet');
+  await exportDataGrid({ component: e.component, worksheet, selectedRowsOnly: e.selectedRowsOnly });
+  worksheet.pageSetup.printTitlesRow = '1:1'; // repeat the header row on every printed page
   const buffer = await workbook.xlsx.writeBuffer();
   saveAs(new Blob([buffer], { type: 'application/octet-stream' }), 'DataGrid.xlsx');
 }
