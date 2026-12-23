@@ -1,208 +1,141 @@
-# Vue 3 Migration & Progressive Enhancement Plan
-*Case Study: The Multi-Date Rosters Table (`/occasions/rosters/`)*
+# Front end: Vue 3
 
-## 1. Executive Summary
-This document outlines the architectural strategy for transitioning the frontend from jQuery to **Vue 3**. We use a **Progressive Enhancement** approach, allowing modern reactive components to coexist seamlessly with legacy jQuery infrastructure (`base.js`, `utilities.js`). 
+The front end is moving from jQuery to Vue 3, one page at a time. This document describes how a Vue page
+is built, what each page of the app is for, and what the first migrated page, the multi-date Rosters
+table (`/occasions/rosters/`), does.
 
-The Multi-Date Rosters feature serves as the pioneer implementation, incorporating multi-date attendance matrix views, high-performance Omni Search for attendees, dynamic new attendee onboarding (distinguishing kids vs adults), unaccompanied minor safety safeguards, and smart conditional polling with operation locks.
+## 1. Stack
 
-## 2. Architecture & Tech Stack
-*   **Frontend Framework**: Vue 3 (Composition API, pinned CDN for stability).
-*   **UI Library**: DevExtreme Web & Vue Components (`devextreme`).
-*   **Backend**: Django 4.2+ Rest Framework (DRF), PostgreSQL with `pg_trgm`, `django-pghistory`.
-*   **Integration Strategy**: Vue mounts to a target DOM container (`#app`) inside the Django template. Global utilities and legacy state flags (`window.Attendees.utilities`) are shared seamlessly between Vue and legacy modules.
-*   **Template Extraction Strategy**: Complex modal views and dialogs (e.g., `+ Attendee`, Signature Pad, Omni Search candidates) are defined cleanly in Django HTML using standard HTML5 `<template id="...">` elements outside `#app`, preventing JS string pollution and separating markup from logic. JavaScript modules clone and hydrate these DOM fragments on demand.
+- Vue 3 (`<script setup>`, TypeScript) and DevExtreme 23.2 with `devextreme-vue`, all installed from npm.
+- Vite builds one bundle per page. Each `attendees/frontend/<page>/main.ts` becomes
+  `attendees/static/js/bundles/<page>.bundle.js`. Vue and DevExtreme go into a shared `vendor` chunk,
+  and all styles into `css/bundles/app.bundle.css`.
+- Django still routes, authenticates and renders each page's shell. There is no client-side router.
+- Unit tests run with Vitest (`npx vitest run`), browser tests with Playwright (`e2e/`).
 
----
+## 2. How a page is built
 
-## 3. Case Study: Multi-Date Rosters Table
+**Template.** It extends `base_without_jquery.html` and renders an empty `#app` whose `data-*`
+attributes carry the endpoints and permission flags. Mounting replaces everything inside `#app`, so
+`{% csrf_token %}` and `json_script` blocks stay outside it. The bundle is loaded as
+`type="module"` in `extra_head`.
 
-### 3.1. UI/UX Requirements
-*   **Fixed Attendee Column**: Frozen left column showing attendee display name, warning flags, and historical attendance counter: `[⚠] [info] Attendee Name (16)`.
-*   **Dynamic Gathering Columns**: Horizontal scrolling matrix with columns dynamically rendered for each gathering in the selected date range.
-*   **Reactive Button States**:
-    *   *Default*: Green outlined `[check in]` button.
-    *   *Active / Hover*: Solid fill with pending indicator.
-    *   *Checked In*: Automatically reveals the `[out]` button and instantly updates local count without page reload.
-    *   *Unaccompanied Minor Warning*: Displays a bright red `⚠` alert tag before the `(Info)` link if a minor checked in without guardian contact.
+**Entry.** `main.ts` calls `mountPage(App)`. The root component receives the element's `data-*`
+attributes as the `dataset` prop.
 
-### 3.2. Backend Data Strategy (Constant SQL Performance)
-To guarantee constant query performance (3 SQL queries) regardless of the number of attendees or gatherings, the backend uses Django's `Prefetch` with in-memory pivot transformation:
-1. Target `Gathering` records queried for the specified meet and date range.
-2. Filtered `Attendance` records prefetched using `Prefetch('attendance_set', ...)`.
-3. Active `Attending` and `AttendingMeet` queried with prefetch attached.
-4. Python in-memory transformation constructs the 2D matrix JSON payload.
+**Shared code** (`attendees/frontend/shared/`):
 
----
+| File | Job |
+|---|---|
+| `page.ts` | `mountPage`; loads everything below that every page needs |
+| `base.ts` | timezone cookie and highlighted menu item |
+| `utilities.ts` | `window.Attendees.utilities`: sessionStorage keys, grade names, time rules, `editingEnabled` |
+| `dx.ts` | DevExtreme theme and `window.DevExpress` (used by the browser tests) |
+| `http.ts` | `request()`, which sends `X-Requested-With` and CSRF and form-encodes as jQuery did |
+| `unload-shim.ts` | turns DevExtreme's `unload` listeners into `pagehide` |
+| `NearestNeighbors.vue`, `AttendeeMerge.vue` | popups used by more than one page |
+| `site/main.ts` | the little that runs on pages without their own bundle |
 
-## 4. Omni Search for Attendee Check-In & Addition
+**Rules.** Vue owns markup and state. DevExtreme widgets are `devextreme-vue` components; options built
+at run time (grid columns, summaries, form items) are passed as data. Cell and item templates are slots.
+Rules that need no DOM live in plain `.ts` modules with tests beside them. No jQuery (a pytest scan,
+`attendees/tests/test_no_jquery_static.py`, enforces this), no `innerHTML` where a template works.
 
-### 4.1. Search Engine Architecture (`AttendeeService.search_for_roster`)
-*   **Endpoint**: `/persons/api/search_attendees_for_roster/?meet_slug={slug}&q={keyword}`
-*   **Security & Permissions**:
-    *   Validates user authentication and organization match.
-    *   Privileged users (`can_see_all_organizational_meets_attendees() == True`) search across the entire organization.
-    *   General users / volunteers are strictly restricted to attendees sharing an active `Folk` with `current_user.attendee`.
-*   **Multi-Modal Query Matching**:
-    1. **Phone Match**: Supports raw phone digits (e.g. matching last 4 digits `3210`) or formatted phone strings (`+1(987)654-3210`).
-    2. **Multi-Word & Romanization**: Tokenizes multiple words and matches both original text and unidecoded ASCII representations (e.g., `Péng` matches `Peng`).
-    3. **Chinese Character Normalization**: Integrates OpenCC to seamlessly match Simplified Chinese (`陈明恩`) with Traditional Chinese (`陳明恩`).
-    4. **Fuzzy Typo Tolerance**: Leverages PostgreSQL `pg_trgm` (`TrigramSimilarity`) with similarity threshold >= 0.25 to catch minor misspellings (e.g., `Wandy` for `Wendy`).
-*   **Kid Meet Cross-Relation Search**:
-    *   When `meet.infos.get('kid_search_families_show_grades')` is active:
-    *   Searching a parent's name or phone automatically surfaces all associated family members (children) linked via `FolkAttendee`.
-*   **Safety & Status Indicators**:
-    *   Phone numbers masked for general display (`***-**99`).
-    *   Surfaces status: `enrolled`, `paused`, `expired`, or `not_enrolled`.
-    *   `can_join` flag: strictly `False` for `paused` status (cannot be auto-added without administrative review).
+Two things to know about `devextreme-vue`:
 
----
+- Name an editor only by `editorType` (runtime-built form items) and it is not bundled. Import it, for
+  example `import 'devextreme/ui/date_box';`.
+- Version 23.2 keeps its template event bus reactive, which makes repainting thousands of cell templates
+  very slow. `rosters/composables/unproxyTemplateBus.ts` works around it for the rosters grid.
 
-## 5. Fast Onboarding / New Attendee Registration Workflow
+## 3. Pages
 
-When Omni Search yields zero matching candidates (or after reviewing existing candidates and confirming none match), coworkers can trigger the **Quick Onboarding Dialog** directly from the roster interface.
+The state of each page at the commit that last changed this table.
+
+| URL | Purpose | Front end |
+|---|---|---|
+| `/occasions/rosters/` | Attendance over several dates, check-in and check-out | Vue (`frontend/rosters`) |
+| `/occasions/roster/` | Roster of one gathering | jQuery |
+| `/occasions/gatherings/` | Gatherings | jQuery |
+| `/occasions/attendances/` | All attendances | jQuery |
+| `/occasions/attendance_statistics/` | Attendance statistics | jQuery |
+| `/occasions/calendars/` | Calendar | jQuery |
+| `/occasions/location_timeline/` | Location timeline | jQuery |
+| `/occasions/<division>/<assembly>/datagrid_assembly_all_attendances/`, `/occasions/datagrid_user_organization_attendances/` | Attendance grids by assembly or person | jQuery |
+| `/persons/attendees/` | All attendees | jQuery |
+| `/persons/attendee/<id>` | One attendee: details, families, merge | jQuery |
+| `/persons/attendingmeets/` | Activity participations | jQuery |
+| `/persons/directory_print_configuration/`, `attendingmeet_print_configuration/` | Print settings | jQuery |
+| `/persons/<division>/<assembly>/datagrid_assembly_all_attendings/` and `datagrid_assembly_data_attendings/` | Attendings by assembly | jQuery |
+
+Reports and print previews, account pages and error pages are server-rendered.
+
+## 4. Rosters (`/occasions/rosters/`)
+
+### 4.1 Layout of the code (`attendees/frontend/rosters/`)
 
 ```
-+--------------------------------------------------------------------------+
-|                        Add Attendee to Roster                            |
-+--------------------------------------------------------------------------+
-|  Target Meet: [ Kindergarten Sunday School ▾ ]  Gathering: [ 2026-10-25 ▾ ]|
-|  (Preselected to ongoing or upcoming gathering, or highlighted column)   |
-|                                                                          |
-|  [Step 1: Search First (Mandatory)]                                      |
-|  [ Search by attendee name, phone, email, or guardian...       ] [Search] |
-|  * If already in meet: shows [ Already Enrolled ] & [ Locate in Roster ] |
-|  * If not found: click [ Register as New Attendee ] to open form         |
-|                                                                          |
-|  [Step 2: New Attendee Fast Registration Form]                           |
-|  --- Attendee Information ---------------------------------------------  |
-|  * First Name: [ Peter       ]   * Last Name: [ Pan         ]            |
-|    First Name 2 (Chinese): [ 彼得 ] Last Name 2 (Chinese): [ 潘 ]        |
-|    Gender:     [ Male / Female ▾ ]                                       |
-|  * Birthday:   [ 2019 ▾ ] Year  [ 05 ▾ ] Month  [ 12 ▾ ] Day (No age)   |
-|    Contact:    [ Phone ▾ ]        Number/Account: [ 510-555-0123 ]       |
-|                                                                          |
-|  --- Kid Meet Specifics (Mandatory if infos-grade is true) ------------- |
-|  * School Grade:      [ Kindergarten (K) ▾ ]                             |
-|  * Food Allergies:    [ Peanut allergy / None ▾ ]                        |
-|    Medical / Insurer: [ Kaiser Permanente     ] (Optional)               |
-|                                                                          |
-|  --- Guardian Information (Kid Meet Only) ------------------------------ |
-|  [ ] Neighborhood child arrived alone / Unaccompanied minor             |
-|  * Guardian Division: [ Children Division ▾ ] (Auto-selected if 1 div)   |
-|  * Guardian First:    [ Mary        ]   * Guardian Last: [ Pan         ] |
-|    Guardian Chinese:  [ 瑪麗        ]     Guardian Chinese: [ 潘       ] |
-|  * Relationship:      [ Parent ▾    ]                                    |
-|  * Contact Phone:     [ 510-555-0199]     Email: [ mary@pan.org        ] |
-|                                                                          |
-|                          [ Register & Check In ]                         |
-+--------------------------------------------------------------------------+
+App.vue                       wires the parts together and starts polling
+components/RostersFilterForm  date range, meets, Photo and Siblings (DxForm)
+components/RostersGrid        the DxDataGrid: columns, data source, export, reset, locate
+components/cells/             attendee, grade, team/character, attendance and header cells
+components/ColumnHighlight    shades the chosen gathering column
+components/Newcomer*          "last added" footer pill and its card
+components/SignaturePopup     signature pad
+components/AttendingMeet*     enrollment dialog
+components/AddAttendeeModal   search first, then register a new attendee
+composables/*.ts              requests (use*.ts) and pure rules (attendance, gridColumns,
+                              rosterFilter, attendingMeets, contacts), with tests
 ```
 
-### 5.1. Meet & Division Metadata Inspection (`show_attendee_infos`)
-*   **API Modification**:
-    *   Update `MeetSerializer` to serialize `show_attendee_infos` directly from `assembly.division.infos.get("show_attendee_infos", {})`.
-    *   Update `OrganizationMeetsViewSet.get_queryset()` to `select_related('assembly__division')` for single-query retrieval.
-*   **Zero-Roundtrip Client Inspection**:
-    *   Since meets are preloaded into `lookupsCache.meets` / `meetsMap`, the frontend reads:
-        ```javascript
-        const meet = meetsMap.get(selectedMeetId);
-        const showInfos = meet?.show_attendee_infos || {};
-        const isKidMeet = Boolean(showInfos['infos-grade'] || showInfos['grade']);
-        const showInsurer = Boolean(showInfos['infos-insurer'] || showInfos['insurer']);
-        ```
+### 4.2 What it does
 
-### 5.2. Birthday Field Rules (Kids vs Adults)
-*   **Strict Separation**: The UI provides distinct inputs for **Year**, **Month**, and **Day**. The system **never asks for "age"** directly to eliminate cultural confusion (nominal age vs actual age).
-*   **Kids (`isKidMeet == true`)**:
-    *   Year, Month, and Day are **strictly mandatory**.
-    *   Validated and formatted into `YYYY-MM-DD` and saved to `attendee.actual_birthday`.
-*   **Adults (`isKidMeet == false`)**:
-    *   Optional or partial input allowed.
-    *   If Year, Month, Day are all provided -> saved to `attendee.actual_birthday`.
-    *   If Year is missing but Month & Day are provided (yearless birthday) -> stored in `attendee.estimated_birthday` with year set to `1800` (e.g., `1800-08-15`).
-    *   If Year is provided without complete day -> stored in `attendee.estimated_birthday` (e.g., `1965` or `1965-08`).
+- **Filter.** From and To (at most five years apart), one or more meets, Photo and Siblings. With one
+  meet selected its schedule is shown under the box. Choices are remembered in
+  `sessionStorage.rostersListViewOpts`.
+- **Grid.** Attendees down, gatherings across, paged, sorted, grouped and searched on the server.
+  Column arrangement is kept in `sessionStorage.rostersListView`. Grade shows by default for meets whose
+  settings show the school grade, unless the user has chosen otherwise in the column chooser.
+- **Attendance.** Check In, then Out. Meets may require a signature at check-in or check-out. Undoing a
+  signed record asks first. Header and footer counts follow.
+- **Inline edits.** Grade, team and character are changed by clicking the value.
+- **Enrollment dialog.** Opened from the attendee's name: one tab per enrollment, Save and End.
+- **Add attendee.** Search by name, phone, email or guardian first. If nobody matches, register one or
+  several attendees with companions, and check them in. The newcomer shows in the footer, from where
+  they can be located in the grid.
+- **Polling.** Every 15 seconds while a shown gathering runs (15 minutes before start to 15 minutes
+  after finish), unless the tab is hidden or `Attendees.utilities.editingEnabled` is set (signature,
+  enrollment or add-attendee popup open, or a check-in in flight).
+- **Export and reset.** Excel export of the shown or selected rows. A toolbar button resets sorting,
+  grouping, columns and filter after a confirmation.
+- **Permissions.** Users who may not write see "Editing forbidden", no add button and no inline editors.
 
-### 5.3. Kid-Specific Mandatory Fields
-When `isKidMeet` is true:
-1.  **School Grade (`grade`)**: **Required**. Options populate from `organization.infos["grade_converter"]`. Saved to `attendee.infos["fixed"]["grade"]`.
-2.  **Food Preference / Allergies (`food_pref`)**: **Required**. Users enter allergies or select "None". Saved to `attendee.infos["fixed"]["food_pref"]`.
-3.  **Medical Insurance (`insurer`)**: **Optional**. Displayed only if `showInsurer == true`. Saved to `attendee.infos["fixed"]["insurer"]`.
+### 4.3 Server side
 
-### 5.4. Guardian Handling & Family Association
-*   **Complete Family Unit Creation**:
-    *   Collects guardian's English names (`first_name`, `last_name`), Chinese names (`first_name2`, `last_name2`), relationship, phone, and optional email.
-    *   In a single database transaction (`transaction.atomic()`):
-        1. Create Guardian `Attendee`.
-        2. Create Child `Attendee`.
-        3. Create `Family` `Folk` (e.g., `display_name = f"{guardian_last_name} family"`).
-        4. Create two `FolkAttendee` associations linking Child and Guardian to the Family Folk.
-        5. Create Child's `Attending`, `AttendingMeet`, and mark today's `Attendance` (Check-In).
+| Endpoint | Used for |
+|---|---|
+| `GET /occasions/api/organization_meet_rosters/` | gathering columns and a page of attendee rows |
+| `POST`/`PATCH /occasions/api/organization_meet_character_attendances/` | check-in, check-out, undo |
+| `PATCH /persons/api/datagrid_data_attendee/<id>/` | grade |
+| `POST`/`PATCH /persons/api/datagrid_data_attendingmeet/` | team, character, enrollments |
+| `GET /persons/api/search_attendees_for_roster/` | search before adding |
+| `POST /persons/api/fast_onboard_attendee/` | register, enrol and check in, in one transaction |
 
-### 5.5. Unaccompanied Minor Safety Protocol
-*   If a neighborhood child arrives alone:
-    1. Coworker checks `[✓] Child arrived alone / Unaccompanied`.
-    2. Guardian fields are bypassed.
-    3. Child `Attendee` is created and enrolled into `AttendingMeet`.
-    4. **Safety Tagging**: Security alert stored strictly in:
-       ```json
-       attendingmeet.infos["special"] = {"check_in": "⚠Missing companion info"}
-       ```
-       *(Never stored in `Note`, preventing accidental overwrites or edits by unauthorized viewers).*
-    5. **Visual Warning**: Roster DataGrid column 1 (`Attendee`) displays a red `⚠` icon before `(Info)`.
-    6. **Auto-Clearance**: When a parent/guardian is subsequently registered or linked to the child via `FolkAttendee`, the system automatically removes `"check_in"` from `attendingmeet.infos["special"]`, immediately clearing the warning icon.
+- Users who cannot see all of the organisation's attendees only search within their own families.
+- Search matches phone digits, several words, traditional and simplified Chinese, romanisation and, by
+  `pg_trgm` similarity, small typos. A paused enrollment cannot be re-joined from the roster.
+- A child registered without a companion gets `infos["special"]["check_in"]` on the enrollment, shown as
+  a red warning by the name. Adding a parent to the family clears it (`persons/signals.py`).
+- A birthday without a year is stored as `estimated_birthday` in year 1800.
 
----
+## 5. Known gaps
 
-## 6. Smart Conditional Polling & Mutation Locks
+These behave as they did before the Rosters page was moved to components:
 
-### 6.1. Window-Bounded Polling
-To avoid unnecessary network traffic and mobile battery drain, background polling in `rosters_list_view.js` executes strictly under conditional constraints:
-*   **Time Window**: Polling runs only between `[gathering.start - 15 minutes]` and `[gathering.finish + 15 minutes]`.
-*   **Visibility Check**: Polling pauses if `document.hidden` is true (user switched tabs or locked device).
-
-### 6.2. `editingEnabled` Mutation Guard
-To prevent background polling refreshes (`grid.refresh()`) from wiping out user input, `Attendees.utilities.editingEnabled` is managed as an execution mutex:
-*   Set to `true` during:
-    1. Signature pad popup display (`signaturePopupInstance.onShown`).
-    2. AttendingMeet details editing popup (`popupInstance.onShowing`).
-    3. Quick Onboarding / Add Attendee modal display.
-    4. Active roll-call check-in / check-out API calls.
-*   Reset to `false` upon modal dismiss, signature save/cancel, or API completion.
-*   Background timer inspects `Attendees.utilities.editingEnabled`; if `true`, the scheduled polling cycle is skipped cleanly.
-
----
-
-## 7. Implementation Roadmap & Checklist
-
-### Phase 1: Backend Meet & Division API Enhancements
-- [ ] In `attendees/occasions/serializers/meet.py`, add `show_attendee_infos` to `MeetSerializer`.
-- [ ] In `attendees/occasions/views/api/organization_meets.py`, optimize query with `.select_related('assembly__division')`.
-- [ ] Verify test coverage for `show_attendee_infos` serialization.
-
-### Phase 2: Fast Onboarding Backend Service & Endpoint
-- [ ] In `attendees/persons/services/attendee_service.py`, implement `fast_onboard_attendee`:
-  - Atomic creation of Child Attendee + Optional Parent Attendee + Family Folk + FolkAttendees.
-  - Strict Y/M/D handling: `actual_birthday` vs `estimated_birthday` (1800 yearless convention).
-  - Grade, food allergy, and insurance storage in `infos["fixed"]`.
-  - Unaccompanied minor safety tag in `attendingmeet.infos["special"]["check_in"]`.
-  - Immediate `AttendingMeet` and `Attendance` generation.
-- [ ] Implement auto-clearance of `attendingmeet.infos["special"]["check_in"]` upon parent linking in `FolkAttendee.save()`.
-- [ ] Expose endpoint `POST /persons/api/fast_onboard_attendee/` in `attendees/persons/views/api/`.
-- [ ] Write unit tests in `attendees/persons/tests/test_fast_onboard_attendee.py`.
-
-### Phase 3: Frontend Roster Polling & Editing Guard
-- [ ] In `attendees/static/js/occasions/rosters_list_view.js`:
-  - Hook `Attendees.utilities.editingEnabled = true` to `signaturePopupInstance` and `attendingmeetsPopupInstance`.
-  - Implement time-bounded conditional polling (`gathering.start - 15m` to `gathering.finish + 15m`, paused on `document.hidden`).
-  - Add red `⚠` badge in Attendee column when `attendingmeet.infos?.special?.check_in` is detected.
-
-### Phase 4: Frontend Quick Onboarding UI
-- [ ] In `rosters_list_view.js`, add "+ Attendee" toolbar button opening the search & registration popup.
-- [ ] Connect search input to `/persons/api/search_attendees_for_roster/`.
-- [ ] If candidate found -> one-click check-in.
-- [ ] If no candidate found -> render Fast Onboarding form:
-  - Dynamically toggle Kid fields (`grade`, `food_pref`, `insurer`) using `currentMeet.show_attendee_infos`.
-  - Render Y/M/D date selectors.
-  - Render Guardian fields + "Unaccompanied minor" checkbox.
-  - POST to fast onboarding endpoint and inject new row directly into DataGrid without full reload.
+- Polling refreshes totals but not the check-in buttons of gatherings (DevExtreme `repaintChangesOnly`
+  skips columns without a data field).
+- A gathering that does not exist yet keeps its 100px column after check-in, so "Out" is clipped until
+  the next load (its column name contains colons, which `columnOption` reads as a selector).
+- With two meets selected, the first click on a team or character value can close its list at once.
+- A first check-in that requires a signature fails on the server: `AttendanceSerializer` handles
+  `encoded_file` on update only.

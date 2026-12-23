@@ -1,66 +1,15 @@
-import { ref, reactive } from 'vue';
+import { reactive } from 'vue';
 import { Gathering, MeetInfo } from '../types';
+import { hasKidMeet } from './rosterFilter';
 
-export const MAX_DATE_RANGE_YEARS = 5;
 export const WARNING_NOTIFY_TIME = 5000;
 export const SUCCESS_NOTIFY_TIME = 3000;
-export const SYNC_POLLING_INTERVAL = 15000;
 
 export const gatheringsRegistry = new Map<string, Gathering>();
 export const meetsInfoMap = reactive(new Map<string | number, MeetInfo>());
 export const meetsMap = reactive(new Map<string | number, MeetInfo>());
 export const charactersMap = new Map<string | number, any>();
 const meetGatheringsCache = new Map<string, Gathering[]>();
-
-/**
- * Escapes HTML characters in string.
- * @param str Input string or value.
- */
-export const escapeHtml = (str: any): string => {
-  return (window as any).Attendees?.utilities?.escapeHtml
-    ? (window as any).Attendees.utilities.escapeHtml(str)
-    : String(str || '');
-};
-
-/**
- * Adds years to a date.
- * @param date Base date.
- * @param years Number of years to add.
- */
-export const addYears = (date: any, years: number): Date | null => {
-  if (!date) return null;
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return null;
-  d.setFullYear(d.getFullYear() + years);
-  return d;
-};
-
-/**
- * Adds months to a date, clamping overflow days.
- * @param date Base date.
- * @param months Number of months to add.
- */
-export const addMonths = (date: any, months: number): Date | null => {
-  if (!date) return null;
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return null;
-  const currentDay = d.getDate();
-  d.setMonth(d.getMonth() + months);
-  if (d.getDate() !== currentDay) {
-    d.setDate(0); // If day overflowed, set to last day of target month
-  }
-  return d;
-};
-
-/**
- * Validates whether a value is a valid date.
- * @param date Value to check.
- */
-export const isValidDate = (date: any): boolean => {
-  if (!date) return false;
-  const d = new Date(date);
-  return !isNaN(d.getTime());
-};
 
 /**
  * Retrieves signature requirement config for a meet ID.
@@ -189,19 +138,6 @@ export const ensureMeetsLoaded = async (meetsEndpoint?: string, requiredSlugs?: 
 };
 
 /**
- * Checks whether any of the selected meet slugs is configured for kids (has grade).
- * @param selectedSlugs Array of meet slug strings.
- */
-export const checkHasKidMeet = (selectedSlugs?: string[]): boolean => {
-  const slugs = selectedSlugs || [];
-  return slugs.some(slug => {
-    const m = meetsMap.get(slug) || meetsMap.get(String(slug));
-    const showInfos = m?.show_attendee_infos || (m?.infos && m.infos.show_attendee_infos) || {};
-    return Boolean(showInfos['infos-grade'] || showInfos['grade']);
-  });
-};
-
-/**
  * Resolves whether grade column should be visible, taking user preference into account.
  * @param selectedSlugs Array of meet slug strings.
  */
@@ -210,7 +146,7 @@ export const resolveGradeVisible = (selectedSlugs?: string[]): boolean => {
   if (userChoice !== null && userChoice !== undefined) {
     return userChoice;
   }
-  return checkHasKidMeet(selectedSlugs);
+  return hasKidMeet(selectedSlugs, meetsMap);
 };
 
 /**
@@ -242,7 +178,8 @@ export const registerGathering = (gathering: Gathering | any | null): Gathering 
   const meetStartKey = (gathering.meet_id && gathering.start) ? `${gathering.meet_id}_${gathering.start}` : '';
   let existing = (meetStartKey && gatheringsRegistry.get(meetStartKey)) || (gathering.id && gatheringsRegistry.get(String(gathering.id))) || null;
   if (!existing) {
-    existing = {
+    // Reactive, so the column header counts follow check-ins.
+    existing = reactive<Gathering>({
       id: gathering.id || null,
       meet_id: gathering.meet_id,
       meet_display_name: gathering.meet_display_name || '',
@@ -250,7 +187,7 @@ export const registerGathering = (gathering: Gathering | any | null): Gathering 
       finish: gathering.finish,
       attendances_count: (gathering.attendances_count !== undefined) ? gathering.attendances_count : 0,
       enrolled_count: (gathering.enrolled_count !== undefined) ? gathering.enrolled_count : null,
-    };
+    });
     if (meetStartKey) gatheringsRegistry.set(meetStartKey, existing);
   } else {
     if (gathering.id && !existing.id) existing.id = gathering.id;
@@ -443,36 +380,3 @@ export const loadMeetGatherings = async (meetSlug?: string, meetId?: number | st
   meetGatheringsCache.set(cacheKey, result);
   return result;
 };
-
-/**
- * Vue Composable providing shared lookup state and fetching utilities.
- */
-export function useLookups() {
-  const gradeConverter = ref<Array<{ id: number; label: string }>>(sharedGradeConverter);
-  const organizationDivisions = ref<any[]>(sharedOrganizationDivisions);
-  const allFamilyRelations = ref<any[]>(sharedFamilyRelations);
-  const allRawRelations = ref<any[]>(sharedRawRelations);
-
-  return {
-    gradeConverter,
-    organizationDivisions,
-    allFamilyRelations,
-    allRawRelations,
-    loadGradeConverter: () => {
-      gradeConverter.value = loadGradeConverter();
-      return gradeConverter.value;
-    },
-    loadOrganizationDivisions: async (endpoint?: string) => {
-      organizationDivisions.value = await loadOrganizationDivisions(endpoint);
-      return organizationDivisions.value;
-    },
-    loadFamilyRelations: async (endpoint?: string) => {
-      allRawRelations.value = await loadFamilyRelations(endpoint);
-      allFamilyRelations.value = sharedFamilyRelations;
-      return allRawRelations.value;
-    },
-    loadMeetGatherings,
-    registerGathering,
-    getColumnIdentifier,
-  };
-}
