@@ -354,6 +354,7 @@ export const loadMeetGatherings = async (meetSlug?: string, meetId?: number | st
             id: item.id,
             meet_id: meetId || item.meet_id,
             meet_display_name: item.meet_display_name || '',
+            display_name: item.display_name,
             start: item.start,
             finish: item.finish,
           });
@@ -371,7 +372,7 @@ export const loadMeetGatherings = async (meetSlug?: string, meetId?: number | st
     result.push({
       id: null,
       meet_id: meetId,
-      meet_display_name: `Today (${new Date().toLocaleDateString()})`,
+      display_name: `Today (${new Date().toLocaleDateString()})`,
       start: nowIso,
       finish: undefined,
     });

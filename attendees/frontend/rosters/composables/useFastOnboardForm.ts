@@ -290,12 +290,13 @@ export const adoptCandidateIntoFormItem = (
   item.linkedCandidate = cand;
   item.candidateMatches = [];
 
-  item.first_name = cand.first_name || '';
-  item.last_name = cand.last_name || '';
-  item.first_name2 = cand.first_name2 || '';
-  item.last_name2 = cand.last_name2 || '';
+  // Only what the record has: linking must not erase what was already typed.
+  if (cand.first_name) item.first_name = cand.first_name;
+  if (cand.last_name) item.last_name = cand.last_name;
+  if (cand.first_name2) item.first_name2 = cand.first_name2;
+  if (cand.last_name2) item.last_name2 = cand.last_name2;
 
-  item.gender = cand.gender ? String(cand.gender).toUpperCase() : 'UNSPECIFIED';
+  if (cand.gender) item.gender = String(cand.gender).toUpperCase();
   if (cand.division_id) {
     item.division_id = String(cand.division_id);
   }
@@ -339,32 +340,20 @@ export const adoptCandidateIntoFormItem = (
   }
 
   if (!isCompanion) {
-    item.grade = (cand.grade_index !== null && cand.grade_index !== undefined) ? String(cand.grade_index) : '';
-    item.food_pref = cand.food_pref || '';
-    item.insurer = cand.insurer || '';
-    if (cand.actual_birthday) {
-      const parts = cand.actual_birthday.split('-');
-      if (parts.length === 3) {
-        item.byear = parts[0];
-        item.bmonth = String(parseInt(parts[1], 10));
-        item.bday = String(parseInt(parts[2], 10));
-      } else {
-        item.byear = '';
-        item.bmonth = '';
-        item.bday = '';
-      }
-    } else {
-      item.byear = '';
-      item.bmonth = '';
-      item.bday = '';
+    if (cand.grade_index !== null && cand.grade_index !== undefined) item.grade = String(cand.grade_index);
+    if (cand.food_pref) item.food_pref = cand.food_pref;
+    if (cand.insurer) item.insurer = cand.insurer;
+    const parts = cand.actual_birthday ? cand.actual_birthday.split('-') : [];
+    if (parts.length === 3) {
+      item.byear = parts[0];
+      item.bmonth = String(parseInt(parts[1], 10));
+      item.bday = String(parseInt(parts[2], 10));
     }
   }
 
   const candContacts = parseCandidateContacts(cand.contacts);
   if (candContacts.length > 0) {
     item.contacts = candContacts.map(c => ({ type: c.type, value: c.value }));
-  } else {
-    item.contacts = [{ type: 'phone', value: '' }];
   }
 
   item.family_id = cand.latest_family_id ? String(cand.latest_family_id) : '';
