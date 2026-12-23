@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DxDataGrid } from 'devextreme-vue/data-grid';
 import { datagridStorageKeys, getEditingEnabled } from '../../shared/utilities';
-import { exportGridToExcel } from '../../shared/occasionUi';
+import { exportGridToExcel, exportSelectionAsHeld } from '../../shared/occasionUi';
 import {
   createAttendanceStores,
   type AttendanceEndpoints,
@@ -210,6 +210,7 @@ const gridOptions = {
   },
   onInitialized: (e: any) => {
     grid = e.component;
+    exportSelectionAsHeld(grid);
   },
   onCellClick: (e: any) => {
     if (e.rowType === 'data' && e.column.dataField === 'attending' && e.event.target.nodeName === 'U') {

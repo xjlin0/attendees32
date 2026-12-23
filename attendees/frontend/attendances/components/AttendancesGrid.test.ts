@@ -14,9 +14,20 @@ vi.mock('devextreme-vue/data-grid', () => ({
     },
   },
 }));
-vi.mock('../../shared/occasionUi', () => ({ centeredNotify: vi.fn(), exportGridToExcel: vi.fn() }));
+const heldSelection = vi.hoisted(() => ({ exportSelectionAsHeld: null as unknown as ReturnType<typeof vi.fn> }));
+vi.mock('../../shared/occasionUi', () => {
+  heldSelection.exportSelectionAsHeld = vi.fn();
+  return { centeredNotify: vi.fn(), exportGridToExcel: vi.fn(), ...heldSelection };
+});
 
 describe('attendances grid', () => {
+  it('exports the selected rows as held, without asking the server for them again', () => {
+    mount(AttendancesGrid, { props: { endpoints: {} as any, filters: {} as any } });
+    const component = {};
+    passed.onInitialized({ component });
+    expect(heldSelection.exportSelectionAsHeld).toHaveBeenCalledWith(component);
+  });
+
   it('keeps the export menu texts of DevExtreme 21', () => {
     mount(AttendancesGrid, { props: { endpoints: {} as any, filters: {} as any } });
     expect(passed.export).toEqual({

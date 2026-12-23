@@ -7,6 +7,15 @@ export const centeredNotify = (message: string, type: 'success' | 'error' | 'inf
   notify({ message, position: { my: 'center', at: 'center', of: window } }, type, displayTime);
 };
 
+/**
+ * "Export selected rows" writes the rows the grid holds. Left alone, DevExtreme 23 asks a remote
+ * grid's server for them again with a `filter` of their ids, which these endpoints do not apply:
+ * the file then held rows nobody selected.
+ */
+export const exportSelectionAsHeld = (grid: any): void => {
+  grid.option('loadItemsOnExportingSelectedItems', false); // not a documented (or prop-declared) option
+};
+
 /** DevExtreme 23 has no built-in export: write the workbook the 21.2 export button produced. */
 export async function exportGridToExcel(e: any): Promise<void> {
   const [excel, fileSaver]: any[] = await Promise.all([import('exceljs'), import('file-saver')]);
