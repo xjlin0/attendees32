@@ -53,9 +53,9 @@ async function youthGroupRows(page, search: string) {
   await visit(page, '/persons/attendingmeets/');
   await page.waitForSelector('form.filters-dxform .dx-tagbox');
   await page.evaluate(async () => {
-    const boxes = (window as any).$('form.filters-dxform .dx-tagbox');
-    const meets = boxes.eq(0).dxTagBox('instance');
-    const characters = boxes.eq(1).dxTagBox('instance');
+    const boxes = document.querySelectorAll('form.filters-dxform .dx-tagbox');
+    const meets = (window as any).DevExpress.ui.dxTagBox.getInstance(boxes[0]);
+    const characters = (window as any).DevExpress.ui.dxTagBox.getInstance(boxes[1]);
     const items = async (box) => {
       const source = box.getDataSource();
       await source.load();
@@ -68,7 +68,7 @@ async function youthGroupRows(page, search: string) {
     characters.option('value', [character[characters.option('valueExpr')]]);
   });
   await waitForGridRows(page, '#attendingmeets-datagrid-container');
-  await page.evaluate((text) => (window as any).$('#attendingmeets-datagrid-container').dxDataGrid('instance').searchByText(text), search);
+  await page.evaluate((text) => (window as any).DevExpress.ui.dxDataGrid.getInstance(document.querySelector('#attendingmeets-datagrid-container')).searchByText(text), search);
   await page.waitForTimeout(2500);
 }
 
@@ -140,7 +140,7 @@ test.describe('Merging two records', () => {
     await expect(button).toBeHidden();
 
     const selected = await page.evaluate(() => {
-      const grid = (window as any).$('#attendingmeets-datagrid-container').dxDataGrid('instance');
+      const grid = (window as any).DevExpress.ui.dxDataGrid.getInstance(document.querySelector('#attendingmeets-datagrid-container'));
       const keys: unknown[] = [];
       const people = new Set();
       for (const row of grid.getVisibleRows()) {
@@ -155,7 +155,7 @@ test.describe('Merging two records', () => {
     expect(selected).toBe(2);
     await expect(button).toBeVisible();
 
-    await page.evaluate(() => (window as any).$('#attendingmeets-datagrid-container').dxDataGrid('instance').clearSelection());
+    await page.evaluate(() => (window as any).DevExpress.ui.dxDataGrid.getInstance(document.querySelector('#attendingmeets-datagrid-container')).clearSelection());
     await expect(button).toBeHidden();
   });
 
@@ -180,7 +180,7 @@ test.describe('Merging two records', () => {
       // 1. From the grid: Hannah and the second record, ticked together.
       await youthGroupRows(page, 'Hannah Liu');
       const selected = await page.evaluate(([one, two]) => {
-        const grid = (window as any).$('#attendingmeets-datagrid-container').dxDataGrid('instance');
+        const grid = (window as any).DevExpress.ui.dxDataGrid.getInstance(document.querySelector('#attendingmeets-datagrid-container'));
         const keys = grid.getVisibleRows().filter((row) => row.rowType === 'data' && [one, two].includes(row.data.attendee_id)).map((row) => row.key);
         grid.selectRows(keys, false);
         return keys.length;
