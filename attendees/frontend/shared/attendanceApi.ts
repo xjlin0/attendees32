@@ -1,4 +1,4 @@
-/** The DevExtreme stores of the attendance grids: requests, toasts and error texts as they were with jQuery. */
+/** The DevExtreme stores of the attendance grids: requests, toasts and error texts as they were before the Vue pages */
 import CustomStore from 'devextreme/data/custom_store';
 import notify from 'devextreme/ui/notify';
 import { HttpError, request, type RequestOptions } from './http';
