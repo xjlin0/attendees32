@@ -67,38 +67,25 @@ class TestNoJqueryStaticScan:
             f"package.json must not include any jQuery dependencies, but found: {jquery_deps}"
         )
 
-    def test_base_without_jquery_html_does_not_load_jquery(self):
-        template_path = ROOT_DIR / "attendees" / "templates" / "base_without_jquery.html"
-        assert template_path.is_file(), f"Template not found at {template_path}"
+    def test_no_template_loads_jquery(self):
+        """No template may load jQuery, by script tag or in an inline script."""
+        templates_dir = ROOT_DIR / "attendees" / "templates"
+        templates = sorted(templates_dir.rglob("*.html"))
+        assert templates_dir / "base.html" in templates
 
-        content = template_path.read_text(encoding="utf-8")
+        script_src_pattern = re.compile(r'<script[^>]+?\bsrc=["\']([^>]*?)["\'](?=[\s>])', re.IGNORECASE)
+        inline_script_pattern = re.compile(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', re.IGNORECASE | re.DOTALL)
+        violations = []
+        for template in templates:
+            content = template.read_text(encoding="utf-8")
+            name = template.relative_to(templates_dir).as_posix()
+            violations += [(name, src) for src in script_src_pattern.findall(content) if "jquery" in src.lower()]
+            for block in inline_script_pattern.findall(content):
+                for line in block.splitlines():
+                    if any(pattern.search(line.split("//")[0]) for pattern in JQUERY_PATTERNS):
+                        violations.append((name, line.strip()))
 
-        # Extract all <script src="..."> tags
-        script_src_pattern = re.compile(r'<script[^>]+src=["\']([^"\']+)["\']', re.IGNORECASE)
-        loaded_scripts = script_src_pattern.findall(content)
-
-        jquery_loaded = []
-        for src in loaded_scripts:
-            # Check if source contains 'jquery' but is NOT a '*without_jquery*' file
-            if re.search(r'(?<!without_)jquery', src, re.IGNORECASE):
-                jquery_loaded.append(src)
-
-        assert not jquery_loaded, (
-            f"base_without_jquery.html must not load any jQuery scripts, "
-            f"but found: {jquery_loaded}"
-        )
-
-        # Check inline script blocks if any
-        inline_script_pattern = re.compile(r'<script(?![^>]*src=)[^>]*>(.*?)</script>', re.IGNORECASE | re.DOTALL)
-        for inline_block in inline_script_pattern.findall(content):
-            violations = []
-            for line_num, line in enumerate(inline_block.splitlines(), 1):
-                code_line = line.split("//")[0]
-                for pattern in JQUERY_PATTERNS:
-                    if pattern.search(code_line):
-                        violations.append((line_num, line.strip()))
-                        break
-            assert not violations, f"Inline script in base_without_jquery.html has jQuery calls: {violations}"
+        assert not violations, f"Templates must not load or call jQuery: {violations}"
 
     def test_all_frontend_ts_and_vue_files_do_not_invoke_jquery(self):
         """Scans all TypeScript and Vue files in attendees/frontend for jQuery usages."""

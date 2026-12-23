@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     globals: true,
+    setupFiles: ['attendees/frontend/vitest.setup.ts'],
     include: ['attendees/frontend/**/*.{test,spec}.ts'],
   },
 });

@@ -15,7 +15,7 @@ table (`/occasions/rosters/`), does.
 
 ## 2. How a page is built
 
-**Template.** It extends `base_without_jquery.html` and renders an empty `#app` whose `data-*`
+**Template.** It extends `base.html` and renders an empty `#app` whose `data-*`
 attributes carry the endpoints and permission flags. Mounting replaces everything inside `#app`, so
 `{% csrf_token %}` and `json_script` blocks stay outside it. The bundle is loaded as
 `type="module"` in `extra_head`.
