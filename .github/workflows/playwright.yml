@@ -41,9 +41,13 @@ jobs:
 
       # A browser run signs in dozens of times from one address and gets the
       # password wrong once on purpose; the production default of three failed
-      # sign-ins per ten minutes would lock the rest of the run out.
-      - name: Relax the failed-login rate limit for this run
-        run: echo "DJANGO_LOGIN_FAILED_RATE_LIMIT=1000/m" >> .envs/.local/.django
+      # sign-ins per ten minutes would lock the rest of the run out. A quick run
+      # also passes allauth's thirty sign-ins a minute per address, and the
+      # test that does gets "429 Too Many Requests" instead of its page.
+      - name: Relax the sign-in rate limits for this run
+        run: |
+          echo "DJANGO_LOGIN_FAILED_RATE_LIMIT=1000/m" >> .envs/.local/.django
+          echo "DJANGO_LOGIN_RATE_LIMIT=1000/m/ip" >> .envs/.local/.django
 
       - name: Build the Stack
         run: docker compose -f local.yml build django

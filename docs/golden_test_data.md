@@ -289,6 +289,12 @@ Three things about the harness are worth knowing:
   once on purpose, locks itself out halfway through. Run the application under
   test with `DJANGO_LOGIN_FAILED_RATE_LIMIT=1000/m`; the default is unchanged
   everywhere else.
+* **So does the limit on sign-ins of any kind.** allauth allows thirty sign-in
+  attempts per IP per minute, right or wrong, and answers the thirty-first with
+  "429 Too Many Requests". A run on a quick machine signs in more often than
+  that, and whichever test is next fails waiting to leave the sign-in page. Run
+  the application under test with `DJANGO_LOGIN_RATE_LIMIT=1000/m/ip` as well;
+  again the default is unchanged everywhere else.
 
 CI runs this as its own workflow, `.github/workflows/playwright.yml`, with one
 job per engine — a WebKit-only layout bug should not read as "the browser tests
