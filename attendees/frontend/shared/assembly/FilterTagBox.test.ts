@@ -51,6 +51,19 @@ describe('FilterTagBox.vue', () => {
     document.body.innerHTML = '';
   });
 
+  it('leaves the "all" box unticked when there is nothing to choose', async () => {
+    const empty = mount(FilterTagBox, {
+      attachTo: document.body,
+      props: { id: 'filter-none', label: 'None', placeholder: 'Pick', options: [], modelValue: [] },
+    });
+    await settle();
+    const box = empty.find<HTMLInputElement>('input.select-all');
+    box.element.click();
+    await settle();
+    expect(box.element.checked).toBe(false);
+    empty.unmount();
+  });
+
   it('starts invalid and unticked, and follows the choices in option order', async () => {
     expect(invalid()).toBe(true);
     expect(all().element.checked).toBe(false);

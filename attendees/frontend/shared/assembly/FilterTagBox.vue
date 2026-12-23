@@ -37,14 +37,17 @@ const onValueChanged = (e: { value?: string[] }) => {
 };
 
 const onToggleAll = (event: Event) => {
-  choose((event.target as HTMLInputElement).checked ? props.options.map((o) => o.slug) : []);
+  const box = event.target as HTMLInputElement;
+  choose(box.checked ? props.options.map((o) => o.slug) : []);
+  // With nothing to choose `all` does not change, so Vue would leave the box ticked.
+  box.checked = all.value;
 };
 </script>
 
 <template>
   <div class="form-group d-flex flex-column">
     <label class="control-label" :for="id">{{ label }}</label>
-    <div class="input-group flex-nowrap align-items-start for-select-all">
+    <div class="input-group flex-nowrap for-select-all">
       <!-- The changing classes stay off the widget: Vue would overwrite DevExtreme's own. -->
       <div class="filter-tag-box search-filters" :class="[id, { 'is-invalid': invalid }]">
         <DxTagBox
@@ -75,7 +78,7 @@ const onToggleAll = (event: Event) => {
         </DxTagBox>
       </div>
       <div class="input-group-append d-flex" title="select all items">
-        <div class="input-group-text">
+        <div class="input-group-text py-0">
           <input type="checkbox" autocomplete="off" class="select-all me-1" :checked="all" @change="onToggleAll">
           all
         </div>

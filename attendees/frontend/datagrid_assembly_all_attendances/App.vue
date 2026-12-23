@@ -127,6 +127,7 @@ const DATE_FORMAT = 'MM/dd/yyyy hh:mm a';
       :grouping="options.grouping"
       :group-panel="options.groupPanel"
       :column-chooser="options.columnChooser"
+      :sync-lookup-filter-values="false"
     />
   </div>
 </template>
