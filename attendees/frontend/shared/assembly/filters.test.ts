@@ -89,6 +89,14 @@ describe('lookups', () => {
     await expect(fetchForGrid('/g/')).rejects.toThrow('Error 502');
   });
 
+  it('takes a reply that is not JSON, like the sign-in page, for an error rather than rows', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('<!DOCTYPE html>', { headers: { 'content-type': 'text/html' } })),
+    );
+    await expect(fetchForGrid('/g/')).rejects.toThrow('Unexpected server response');
+  });
+
   it('waits for every filter it needs, then sends them the way jQuery did', async () => {
     const fetch = vi.fn().mockResolvedValue(
       new Response('{"totalCount":0,"data":[]}', { headers: { 'content-type': 'application/json' } }),

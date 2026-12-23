@@ -97,6 +97,7 @@ const onCellPrepared = (e: any) => {
       :group-panel="options.groupPanel"
       :column-chooser="options.columnChooser"
       :column-fixing="options.columnFixing"
+      :sync-lookup-filter-values="false"
       @cell-prepared="onCellPrepared"
     />
   </div>

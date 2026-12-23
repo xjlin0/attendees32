@@ -13,11 +13,20 @@ export interface FilterOption {
 /**
  * `request` for a DevExtreme store. The grid turns an error's `url` into a documentation link, so an
  * `HttpError` would print the whole request there: pass on the message alone.
+ *
+ * A reply that is not JSON is an error too: an expired session redirects to the sign-in page, which
+ * the grid would otherwise take for rows.
  */
 export const fetchForGrid = (url: string, options?: RequestOptions): Promise<any> =>
-  request(url, options).catch((error) => {
-    throw new Error(error.body?.detail || (error.status ? `Error ${error.status}` : error.message));
-  });
+  request(url, options).then(
+    (reply) => {
+      if (typeof reply === 'string') throw new Error('Unexpected server response');
+      return reply;
+    },
+    (error) => {
+      throw new Error(error.body?.detail || (error.status ? `Error ${error.status}` : error.message));
+    },
+  );
 
 /** A multiple `<select>` reports its choices in the order of its options, not the order of picking. */
 export const inOptionOrder = (chosen: string[], options: FilterOption[]): string[] =>
