@@ -21,8 +21,13 @@ class Early404Middleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if not settings.DEBUG and request.path_info.lower().endswith(".map"):
-            return HttpResponseNotFound(render_to_string("404_light.html", request=None))
+        if not settings.DEBUG:
+            path = request.path_info
+            static_url = settings.STATIC_URL
+            if settings.FORCE_SCRIPT_NAME and static_url.startswith(settings.FORCE_SCRIPT_NAME):
+                static_url = static_url[len(settings.FORCE_SCRIPT_NAME):]
+            if path.lower().endswith(".map") or (static_url.startswith("/") and path.startswith(static_url)):
+                return HttpResponseNotFound(render_to_string("404_light.html", request=None))
         try:
             resolve(request.path_info)
         except Resolver404:
