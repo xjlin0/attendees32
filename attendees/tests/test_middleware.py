@@ -141,8 +141,11 @@ class TestEarly404AndSourceMapProtection:
         "/static/bootstrap/bootstrap.bundle.min.js.map",
         "/static/bootstrap/bootstrap.min.css.MAP",
         "/anything.js.map",
+        "/static/fontawesome/solid.min.31481f2e7887.jsstatic/fontawesome/solid.min.31481f2e7887.js",
+        "/static/CACHE/js/output.092f30260a7e.jsstatic/CACHE/js/output.092f30260a7e.js",
+        "/static/nonexistent.js",
     ])
-    def test_map_requests_return_404_when_debug_is_false(self, settings, path):
+    def test_unmatched_static_and_map_requests_return_404_when_debug_is_false(self, settings, path):
         settings.DEBUG = False
         called = False
 
@@ -156,16 +159,39 @@ class TestEarly404AndSourceMapProtection:
         assert response.status_code == 404
         assert not called
 
-    def test_map_requests_pass_through_when_debug_is_true(self, settings):
+    def test_unmatched_static_returns_404_with_force_script_name(self, settings):
+        settings.DEBUG = False
+        settings.FORCE_SCRIPT_NAME = "/attendees32/app"
+        settings.STATIC_URL = "/attendees32/app/static/"
+        request = RequestFactory().get("/static/missing.js")
+        response = Early404Middleware(lambda r: "passed through")(request)
+        assert response.status_code == 404
+
+    @pytest.mark.parametrize("path", [
+        "/static/bootstrap/bootstrap.bundle.min.js.map",
+        "/static/fontawesome/solid.min.js",
+    ])
+    def test_static_and_map_requests_pass_through_when_debug_is_true(self, settings, path):
         settings.DEBUG = True
-        request = RequestFactory().get("/static/bootstrap/bootstrap.bundle.min.js.map")
+        request = RequestFactory().get(path)
         response = Early404Middleware(lambda r: "passed through")(request)
         assert response == "passed through"
 
-    def test_map_request_needs_no_database_when_debug_is_false(self, settings, client):
+    @pytest.mark.parametrize("path", [
+        "/static/bootstrap/bootstrap.bundle.min.js.map",
+        "/static/fontawesome/solid.min.31481f2e7887.jsstatic/fontawesome/solid.min.31481f2e7887.js",
+    ])
+    def test_unmatched_static_needs_no_db_or_broken_link_email_when_debug_is_false(
+        self, settings, client, mailoutbox, path
+    ):
         settings.DEBUG = False
-        response = client.get("/static/bootstrap/bootstrap.bundle.min.js.map")
+        settings.MANAGERS = [("Admin", "admin@example.com")]
+        response = client.get(
+            path,
+            HTTP_REFERER="http://testserver/static/fontawesome/solid.min.31481f2e7887.js",
+        )
         assert response.status_code == 404
+        assert len(mailoutbox) == 0
 
     @pytest.mark.parametrize("path", [
         "/static/bootstrap/bootstrap.bundle.min.js.map",
