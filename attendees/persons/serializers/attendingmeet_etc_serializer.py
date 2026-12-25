@@ -15,6 +15,33 @@ class AttendingMeetEtcSerializer(serializers.ModelSerializer):
     class Meta:
         model = AttendingMeet
         fields = "__all__"
+        validators = []
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        is_removed = attrs.get(
+            "is_removed",
+            self.instance.is_removed if self.instance is not None else False,
+        )
+        if not is_removed:
+            unique_fields = ("meet", "attending", "character", "team")
+            lookup = {
+                f: attrs.get(f, getattr(self.instance, f) if self.instance is not None else None)
+                for f in unique_fields
+            }
+            if all(v is not None for v in lookup.values()):
+                qs = AttendingMeet.objects.filter(is_removed=False, **lookup)
+                if self.instance is not None:
+                    qs = qs.exclude(pk=self.instance.pk)
+                if qs.exists():
+                    raise serializers.ValidationError(
+                        {
+                            "non_field_errors": [
+                                "The fields meet, attending, character, team must make a unique set."
+                            ]
+                        }
+                    )
+        return attrs
 
     def create(self, validated_data):
         """

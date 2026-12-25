@@ -276,3 +276,46 @@ class TestPlaceSerializer:
         assert ser3.is_valid(), ser3.errors
         recreated = ser3.save(organization=org)
         assert recreated.address_id == address.id
+
+    def test_place_minimal_serializer_put_preserves_omitted_fields_and_rejects_duplicate(self):
+        from attendees.whereabouts.serializers import PlaceMinimalSerializer
+
+        org = Organization.objects.create(slug="min-org", display_name="Min Org")
+        country = Country.objects.create(name="USA", code="US")
+        state = State.objects.create(name="California", code="CA", country=country)
+        locality = Locality.objects.create(name="Hayward", postal_code="94541", state=state)
+        address = Address.objects.create(raw="101 Min St", locality=locality)
+        ctype_org = ContentType.objects.get_for_model(Organization)
+        existing = Place.objects.create(
+            content_type=ctype_org,
+            object_id=str(org.id),
+            organization=org,
+            address=address,
+            display_name="Original",
+        )
+
+        # Full PUT omitting organization, content_type, object_id, address preserves them
+        ser = PlaceMinimalSerializer(instance=existing, data={"display_name": "Renamed"})
+        assert ser.is_valid(), ser.errors
+        for omitted in ("organization", "content_type", "object_id", "address"):
+            assert omitted not in ser.validated_data
+        updated = ser.save()
+        updated.refresh_from_db()
+        assert updated.display_name == "Renamed"
+        assert updated.organization_id == org.id
+        assert updated.content_type_id == ctype_org.id
+        assert updated.object_id == str(org.id)
+        assert updated.address_id == address.id
+
+        # Duplicate create is rejected cleanly
+        dup = PlaceMinimalSerializer(
+            data={
+                "organization": org.id,
+                "content_type": ctype_org.id,
+                "object_id": str(org.id),
+                "address": address.id,
+                "display_name": "Dup",
+            }
+        )
+        assert not dup.is_valid()
+        assert "non_field_errors" in dup.errors

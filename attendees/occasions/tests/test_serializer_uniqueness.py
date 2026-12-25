@@ -8,7 +8,8 @@ from rest_framework.test import APIClient
 
 from attendees.occasions.models import Assembly, Attendance, Character, Gathering, Meet, Team
 from attendees.occasions.serializers import AttendanceSerializer, GatheringSerializer
-from attendees.persons.models import Attendee, Attending, Category, Registration, Relation
+from attendees.persons.models import Attendee, Attending, AttendingMeet, Category, Registration, Relation
+from attendees.persons.serializers import AttendingMeetEtcSerializer
 from attendees.users.models import User
 from attendees.whereabouts.models import Division, Organization
 
@@ -156,6 +157,33 @@ class TestAttendanceSerializerUniqueness:
         serializer = AttendanceSerializer(data=payload)
         assert serializer.is_valid(), serializer.errors
 
+    def test_attendance_put_without_team_and_start_preserves_existing_values(self):
+        fx = _create_occasion_fixtures()
+        existing = Attendance.objects.create(
+            gathering=fx["gathering"],
+            attending=fx["attending"],
+            character=fx["character"],
+            team=fx["team"],
+            start=fx["start_time"],
+            category=fx["cat_attendance"],
+        )
+        put_payload = {
+            "gathering": fx["gathering"].id,
+            "attending": fx["attending"].id,
+            "character": fx["character"].id,
+            "category": fx["cat_attendance"].id,
+            "display_order": 5,
+        }
+        serializer = AttendanceSerializer(instance=existing, data=put_payload)
+        assert serializer.is_valid(), serializer.errors
+        assert "team" not in serializer.validated_data
+        assert "start" not in serializer.validated_data
+        updated = serializer.save()
+        updated.refresh_from_db()
+        assert updated.team_id == fx["team"].id
+        assert updated.start == fx["start_time"]
+        assert updated.display_order == 5
+
 
 class TestGatheringSerializerUniqueness:
     def test_duplicate_gathering_returns_validation_error(self):
@@ -184,3 +212,56 @@ class TestGatheringSerializerUniqueness:
         fx["gathering"].delete()
         recreate_ser = GatheringSerializer(data=payload)
         assert recreate_ser.is_valid(), recreate_ser.errors
+
+    def test_gathering_put_without_site_id_preserves_existing_site_id(self):
+        fx = _create_occasion_fixtures()
+        existing = fx["gathering"]
+        assert existing.site_id == str(fx["org"].id)
+        put_payload = {
+            "meet": fx["meet"].id,
+            "site_type": fx["ct"].id,
+            "start": fx["start_time"].isoformat(),
+            "finish": (fx["start_time"] + timedelta(hours=2)).isoformat(),
+            "display_name": "Updated Gathering",
+        }
+        serializer = GatheringSerializer(instance=existing, data=put_payload)
+        assert serializer.is_valid(), serializer.errors
+        assert "site_id" not in serializer.validated_data
+        updated = serializer.save()
+        updated.refresh_from_db()
+        assert updated.site_id == str(fx["org"].id)
+        assert updated.display_name == "Updated Gathering"
+
+
+class TestAttendingMeetEtcSerializerUniqueness:
+    def test_put_without_team_preserves_team_and_rejects_duplicate(self):
+        fx = _create_occasion_fixtures()
+        finish_time = fx["start_time"] + timedelta(days=30)
+        am = AttendingMeet.objects.create(
+            attending=fx["attending"],
+            meet=fx["meet"],
+            character=fx["character"],
+            team=fx["team"],
+            category=fx["cat_attendance"],
+            start=fx["start_time"],
+            finish=finish_time,
+        )
+        put_payload = {
+            "attending": fx["attending"].id,
+            "meet": fx["meet"].id,
+            "character": fx["character"].id,
+            "category": fx["cat_attendance"].id,
+            "start": fx["start_time"].isoformat(),
+            "finish": finish_time.isoformat(),
+        }
+        ser = AttendingMeetEtcSerializer(instance=am, data=put_payload)
+        assert ser.is_valid(), ser.errors
+        assert "team" not in ser.validated_data
+        updated = ser.save()
+        updated.refresh_from_db()
+        assert updated.team_id == fx["team"].id
+
+        dup_payload = {**put_payload, "team": fx["team"].id}
+        dup_ser = AttendingMeetEtcSerializer(data=dup_payload)
+        assert not dup_ser.is_valid()
+        assert "non_field_errors" in dup_ser.errors
