@@ -52,12 +52,13 @@ class Team(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s %s" % (self.meet, self.display_name or "")
 
 
-class TeamsHistory(pghistory.get_event_model(
+class TeamsHistory(pghistory.create_event_model(
     Team,
-    pghistory.Snapshot('team.snapshot'),
-    pghistory.BeforeDelete('team.before_delete'),
-    name='TeamsHistory',
-    related_name='history',
+    pghistory.InsertEvent('team.snapshot'),
+    pghistory.UpdateEvent('team.snapshot'),
+    pghistory.DeleteEvent('team.before_delete'),
+    model_name='TeamsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

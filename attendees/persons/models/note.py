@@ -71,12 +71,13 @@ class Note(TimeStampedModel, SoftDeletableModel):
     #     return self.modified.isoformat()
 
 
-class NotesHistory(pghistory.get_event_model(
+class NotesHistory(pghistory.create_event_model(
     Note,
-    pghistory.Snapshot('note.snapshot'),
-    pghistory.BeforeDelete('note.before_delete'),
-    name='NotesHistory',
-    related_name='history',
+    pghistory.InsertEvent('note.snapshot'),
+    pghistory.UpdateEvent('note.snapshot'),
+    pghistory.DeleteEvent('note.before_delete'),
+    model_name='NotesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

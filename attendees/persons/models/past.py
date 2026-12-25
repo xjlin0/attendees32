@@ -83,12 +83,13 @@ class Past(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s %s %s" % (self.subject, self.category, self.display_name)
 
 
-class PastsHistory(pghistory.get_event_model(
+class PastsHistory(pghistory.create_event_model(
     Past,
-    pghistory.Snapshot('past.snapshot'),
-    pghistory.BeforeDelete('past.before_delete'),
-    name='PastsHistory',
-    related_name='history',
+    pghistory.InsertEvent('past.snapshot'),
+    pghistory.UpdateEvent('past.snapshot'),
+    pghistory.DeleteEvent('past.before_delete'),
+    model_name='PastsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

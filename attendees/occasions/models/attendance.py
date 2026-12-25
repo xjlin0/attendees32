@@ -123,12 +123,13 @@ class Attendance(TimeStampedModel, SoftDeletableModel, Utility):
         )
 
 
-class AttendancesHistory(pghistory.get_event_model(
+class AttendancesHistory(pghistory.create_event_model(
     Attendance,
-    pghistory.Snapshot('attendance.snapshot'),
-    pghistory.BeforeDelete('attendance.before_delete'),
-    name='AttendancesHistory',
-    related_name='history',
+    pghistory.InsertEvent('attendance.snapshot'),
+    pghistory.UpdateEvent('attendance.snapshot'),
+    pghistory.DeleteEvent('attendance.before_delete'),
+    model_name='AttendancesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

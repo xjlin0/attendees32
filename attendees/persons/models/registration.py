@@ -60,12 +60,13 @@ class Registration(TimeStampedModel, SoftDeletableModel, Utility):
         ]
 
 
-class RegistrationsHistory(pghistory.get_event_model(
+class RegistrationsHistory(pghistory.create_event_model(
     Registration,
-    pghistory.Snapshot('registration.snapshot'),
-    pghistory.BeforeDelete('registration.before_delete'),
-    name='RegistrationsHistory',
-    related_name='history',
+    pghistory.InsertEvent('registration.snapshot'),
+    pghistory.UpdateEvent('registration.snapshot'),
+    pghistory.DeleteEvent('registration.before_delete'),
+    model_name='RegistrationsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

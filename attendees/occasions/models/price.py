@@ -41,12 +41,13 @@ class Price(TimeStampedModel, SoftDeletableModel, Utility):
         )
 
 
-class PricesHistory(pghistory.get_event_model(
+class PricesHistory(pghistory.create_event_model(
     Price,
-    pghistory.Snapshot('price.snapshot'),
-    pghistory.BeforeDelete('price.before_delete'),
-    name='PricesHistory',
-    related_name='history',
+    pghistory.InsertEvent('price.snapshot'),
+    pghistory.UpdateEvent('price.snapshot'),
+    pghistory.DeleteEvent('price.before_delete'),
+    model_name='PricesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

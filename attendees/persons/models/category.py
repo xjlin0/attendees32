@@ -47,12 +47,13 @@ class Category(TimeStampedModel, SoftDeletableModel):
         ]
 
 
-class CategoriesHistory(pghistory.get_event_model(
+class CategoriesHistory(pghistory.create_event_model(
     Category,
-    pghistory.Snapshot('category.snapshot'),
-    pghistory.BeforeDelete('category.before_delete'),
-    name='CategoriesHistory',
-    related_name='history',
+    pghistory.InsertEvent('category.snapshot'),
+    pghistory.UpdateEvent('category.snapshot'),
+    pghistory.DeleteEvent('category.before_delete'),
+    model_name='CategoriesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)
