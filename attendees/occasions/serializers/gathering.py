@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
 from attendees.occasions.models import Gathering
 
@@ -14,6 +15,15 @@ class GatheringSerializer(serializers.ModelSerializer):
         ] + [
             "gathering_label",
             "site",
+        ]
+        extra_kwargs = {
+            "site_id": {"default": "0"},
+        }
+        validators = [
+            UniqueTogetherValidator(
+                queryset=Gathering.objects.filter(is_removed=False),
+                fields=["meet", "site_type", "site_id", "start"],
+            )
         ]
 
     def create(self, validated_data):

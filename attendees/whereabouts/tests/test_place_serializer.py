@@ -210,3 +210,69 @@ class TestPlaceSerializer:
         assert updated_place.address.route == "New Ave"
         assert updated_place.address.latitude is None
         assert updated_place.address.longitude is None
+
+    def test_duplicate_place_raises_validation_error_instead_of_integrity_error(self):
+        from rest_framework import serializers as drf_serializers
+
+        org = Organization.objects.create(slug="dup-org", display_name="Dup Org")
+        country = Country.objects.create(name="USA", code="US")
+        state = State.objects.create(name="California", code="CA", country=country)
+        locality = Locality.objects.create(name="Hayward", postal_code="94541", state=state)
+        address = Address.objects.create(
+            street_number="789",
+            route="Dup St",
+            raw="789 Dup St",
+            name="Main address",
+            locality=locality,
+        )
+        ctype_org = ContentType.objects.get_for_model(Organization)
+        existing = Place.objects.create(
+            content_type=ctype_org,
+            object_id=str(org.id),
+            organization=org,
+            address=address,
+            display_name="Main",
+        )
+
+        # 1. Duplicate with same address id fails validation cleanly
+        dup_payload_with_id = {
+            "organization": org.id,
+            "content_type": ctype_org.id,
+            "object_id": str(org.id),
+            "display_name": "Duplicate",
+            "address": {
+                "id": address.id,
+                "street_number": "789",
+                "route": "Dup St",
+                "raw": "789 Dup St",
+            },
+        }
+        ser = PlaceSerializer(data=dup_payload_with_id)
+        assert not ser.is_valid()
+        assert "non_field_errors" in ser.errors
+
+        # 2. Duplicate without address id (matching existing address in create) raises ValidationError (400), not IntegrityError (500)
+        dup_payload_without_id = {
+            "content_type": ctype_org.id,
+            "object_id": str(org.id),
+            "display_name": "Main",
+            "address": {
+                "street_number": "789",
+                "route": "Dup St",
+                "raw": "789 Dup St",
+                "city": "Hayward",
+                "postal_code": "94541",
+                "state_id": state.id,
+            },
+        }
+        ser2 = PlaceSerializer(data=dup_payload_without_id)
+        assert ser2.is_valid(), ser2.errors
+        with pytest.raises(drf_serializers.ValidationError):
+            ser2.save(organization=org)
+
+        # 3. Soft-deleting existing place allows creating a new active place with the same address
+        existing.delete()
+        ser3 = PlaceSerializer(data=dup_payload_without_id)
+        assert ser3.is_valid(), ser3.errors
+        recreated = ser3.save(organization=org)
+        assert recreated.address_id == address.id
