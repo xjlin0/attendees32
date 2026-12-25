@@ -98,6 +98,9 @@ COPY --chown=django:django . ${APP_HOME}
 # copy compiled frontend assets from frontend-build-stage
 COPY --from=frontend-build-stage --chown=django:django /app/attendees/static/js/bundles ${APP_HOME}/attendees/static/js/bundles
 COPY --from=frontend-build-stage --chown=django:django /app/attendees/static/css/bundles ${APP_HOME}/attendees/static/css/bundles
+# app.bundle.css refers to the DevExtreme icon fonts the build writes beside it; take the fonts from the same
+# build, so collectstatic never meets a stylesheet whose fonts are missing or from another DevExtreme version
+COPY --from=frontend-build-stage --chown=django:django /app/attendees/static/fonts ${APP_HOME}/attendees/static/fonts
 
 # make django owner of the WORKDIR directory as well and allow runtime users to write staticfiles
 RUN mkdir -p ${APP_HOME}/staticfiles \
