@@ -47,12 +47,13 @@ class MessageTemplate(TimeStampedModel, SoftDeletableModel):
         return "%s %s" % (self.organization, self.type)
 
 
-class MessageTemplatesHistory(pghistory.get_event_model(
+class MessageTemplatesHistory(pghistory.create_event_model(
     MessageTemplate,
-    pghistory.Snapshot('messagetemplate.snapshot'),
-    pghistory.BeforeDelete('messagetemplate.before_delete'),
-    name='MessageTemplatesHistory',
-    related_name='history',
+    pghistory.InsertEvent('messagetemplate.snapshot'),
+    pghistory.UpdateEvent('messagetemplate.snapshot'),
+    pghistory.DeleteEvent('messagetemplate.before_delete'),
+    model_name='MessageTemplatesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

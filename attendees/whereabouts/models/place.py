@@ -107,12 +107,13 @@ class Place(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s %s" % (self.address, self.subject)
 
 
-class PlacesHistory(pghistory.get_event_model(
+class PlacesHistory(pghistory.create_event_model(
     Place,
-    pghistory.Snapshot('place.snapshot'),
-    pghistory.BeforeDelete('place.before_delete'),
-    name='PlacesHistory',
-    related_name='history',
+    pghistory.InsertEvent('place.snapshot'),
+    pghistory.UpdateEvent('place.snapshot'),
+    pghistory.DeleteEvent('place.before_delete'),
+    model_name='PlacesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

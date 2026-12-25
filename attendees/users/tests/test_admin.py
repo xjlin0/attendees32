@@ -1,3 +1,4 @@
+import pghistory
 import pytest
 from django.urls import reverse
 
@@ -40,3 +41,27 @@ class TestUserAdmin:
         url = reverse("admin:users_user_change", kwargs={"object_id": user.pk})
         response = admin_client.get(url)
         assert response.status_code == 200
+
+    def test_pghistory_admin_history_page(self, admin_client):
+        user = User.objects.get(username="admin")
+        with pghistory.context(user=user.pk, url="/admin/test-history/"):
+            user.name = "Admin History Verified"
+            user.save()
+
+        events = list(pghistory.models.Events.objects.tracks(user).order_by("pgh_created_at"))
+        assert any(e.pgh_label == "user.snapshot" for e in events)
+        assert any(
+            isinstance(e.pgh_context, dict) and e.pgh_context.get("user") == user.pk
+            for e in events
+        )
+
+        url = reverse("admin:users_user_history", kwargs={"object_id": user.pk})
+        response = admin_client.get(url)
+        assert response.status_code == 200
+        html = response.content.decode("utf-8")
+        assert 'id="change-history"' in html
+        assert f"by {user.username}" in html
+        assert ">Context<" in html
+        assert ">Data<" in html
+        assert ">Changes<" in html
+        assert "Admin History Verified" in html

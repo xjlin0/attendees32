@@ -6,5 +6,5 @@ gunicorn==22.0.0  # https://github.com/benoitc/gunicorn
 
 # Django
 # ------------------------------------------------------------------------------
-django-storages[boto3]==1.13.1  # https://github.com/jschneier/django-storages
+django-storages[boto3]==1.14.6  # https://github.com/jschneier/django-storages
 # django-anymail[sendgrid]==8.4  # https://github.com/anymail/django-anymail

@@ -77,12 +77,13 @@ class Assembly(TimeStampedModel, SoftDeletableModel, Utility):
 
 # Todo 20210718 add uniq at save:  within organization, the display_name should be uniq for grouped dropdown
 
-class AssembliesHistory(pghistory.get_event_model(
+class AssembliesHistory(pghistory.create_event_model(
     Assembly,
-    pghistory.Snapshot('assembly.snapshot'),
-    pghistory.BeforeDelete('assembly.before_delete'),
-    name='AssembliesHistory',
-    related_name='history',
+    pghistory.InsertEvent('assembly.snapshot'),
+    pghistory.UpdateEvent('assembly.snapshot'),
+    pghistory.DeleteEvent('assembly.before_delete'),
+    model_name='AssembliesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

@@ -53,12 +53,13 @@ class MenuAuthGroup(TimeStampedModel, SoftDeletableModel):
         ]
 
 
-class MenuAuthGroupsHistory(pghistory.get_event_model(
+class MenuAuthGroupsHistory(pghistory.create_event_model(
     MenuAuthGroup,
-    pghistory.Snapshot('menuauthgroup.snapshot'),
-    pghistory.BeforeDelete('menuauthgroup.before_delete'),
-    name='MenuAuthGroupsHistory',
-    related_name='history',
+    pghistory.InsertEvent('menuauthgroup.snapshot'),
+    pghistory.UpdateEvent('menuauthgroup.snapshot'),
+    pghistory.DeleteEvent('menuauthgroup.before_delete'),
+    model_name='MenuAuthGroupsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

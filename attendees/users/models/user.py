@@ -190,12 +190,13 @@ class User(AbstractUser):
         )
 
 
-class UserHistory(pghistory.get_event_model(
+class UserHistory(pghistory.create_event_model(
     User,
-    pghistory.Snapshot('user.snapshot'),
-    pghistory.BeforeDelete('user.before_delete'),
-    name='UserHistory',
-    related_name='history',
+    pghistory.InsertEvent('user.snapshot'),
+    pghistory.UpdateEvent('user.snapshot'),
+    pghistory.DeleteEvent('user.before_delete'),
+    model_name='UserHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
     exclude=['password'],
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)

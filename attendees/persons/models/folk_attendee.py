@@ -71,12 +71,13 @@ class FolkAttendee(TimeStampedModel, SoftDeletableModel):
         ]
 
 
-class FolkAttendeesHistory(pghistory.get_event_model(
+class FolkAttendeesHistory(pghistory.create_event_model(
     FolkAttendee,
-    pghistory.Snapshot('folkattendee.snapshot'),
-    pghistory.BeforeDelete('folkattendee.before_delete'),
-    name='FolkAttendeesHistory',
-    related_name='history',
+    pghistory.InsertEvent('folkattendee.snapshot'),
+    pghistory.UpdateEvent('folkattendee.snapshot'),
+    pghistory.DeleteEvent('folkattendee.before_delete'),
+    model_name='FolkAttendeesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

@@ -113,12 +113,13 @@ class AttendingMeet(TimeStampedModel, SoftDeletableModel, Utility):
         return lambda attendee: attendee.pk in participants
 
 
-class AttendingMeetsHistory(pghistory.get_event_model(
+class AttendingMeetsHistory(pghistory.create_event_model(
     AttendingMeet,
-    pghistory.Snapshot('attendingmeet.snapshot'),
-    pghistory.BeforeDelete('attendingmeet.before_delete'),
-    name='AttendingMeetsHistory',
-    related_name='history',
+    pghistory.InsertEvent('attendingmeet.snapshot'),
+    pghistory.UpdateEvent('attendingmeet.snapshot'),
+    pghistory.DeleteEvent('attendingmeet.before_delete'),
+    model_name='AttendingMeetsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

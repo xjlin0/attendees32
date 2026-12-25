@@ -31,15 +31,14 @@ class PgHistoryPage:
         try:
             target_obj = self.model(pk=unquote(object_id))
             events = list(
-                pghistory.models.AggregateEvent.objects
-                    .target(target_obj)
-                    .order_by('pgh_created_at')
-                    .select_related('pgh_context')
+                pghistory.models.Events.objects
+                .tracks(target_obj)
+                .order_by("pgh_created_at")
             )
             user_ids = {
-                e.pgh_context.metadata.get('user')
+                e.pgh_context.get("user")
                 for e in events
-                if e.pgh_context and e.pgh_context.metadata and e.pgh_context.metadata.get('user')
+                if isinstance(e.pgh_context, dict) and e.pgh_context.get("user")
             }
             valid_ids = [int(uid) for uid in user_ids if str(uid).isdigit()]
             if valid_ids:
@@ -49,7 +48,7 @@ class PgHistoryPage:
                     for u in User.objects.filter(pk__in=valid_ids)
                 }
                 for e in events:
-                    uid = e.pgh_context.metadata.get('user') if (e.pgh_context and e.pgh_context.metadata) else None
+                    uid = e.pgh_context.get("user") if isinstance(e.pgh_context, dict) else None
                     try:
                         e.context_user = users.get(int(uid)) if uid is not None else None
                     except (ValueError, TypeError):

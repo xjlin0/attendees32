@@ -50,12 +50,13 @@ class Character(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s %s %s" % (self.assembly, self.display_name, self.type)
 
 
-class CharactersHistory(pghistory.get_event_model(
+class CharactersHistory(pghistory.create_event_model(
     Character,
-    pghistory.Snapshot('character.snapshot'),
-    pghistory.BeforeDelete('character.before_delete'),
-    name='Character',
-    related_name='history',
+    pghistory.InsertEvent('character.snapshot'),
+    pghistory.UpdateEvent('character.snapshot'),
+    pghistory.DeleteEvent('character.before_delete'),
+    model_name='CharactersHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

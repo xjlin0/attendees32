@@ -53,12 +53,13 @@ class Organization(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s" % self.display_name
 
 
-class OrganizationsHistory(pghistory.get_event_model(
+class OrganizationsHistory(pghistory.create_event_model(
     Organization,
-    pghistory.Snapshot('organization.snapshot'),
-    pghistory.BeforeDelete('organization.before_delete'),
-    name='OrganizationsHistory',
-    related_name='history',
+    pghistory.InsertEvent('organization.snapshot'),
+    pghistory.UpdateEvent('organization.snapshot'),
+    pghistory.DeleteEvent('organization.before_delete'),
+    model_name='OrganizationsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

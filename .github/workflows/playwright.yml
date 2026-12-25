@@ -36,6 +36,18 @@ jobs:
       - name: Checkout Code Repository
         uses: actions/checkout@v4
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend bundles
+        run: npm run build
+
       - name: Create the empty mail env files the stack expects
         run: touch .envs/.local/.sendgrid.env .envs/.local/.mailgun.env
 
@@ -65,18 +77,6 @@ jobs:
           docker compose -f local.yml up -d django
           timeout 120 bash -c \
             'until curl -sf -o /dev/null http://localhost:8008/accounts/login/; do sleep 2; done'
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install JavaScript dependencies
-        run: npm ci
-
-      - name: Build frontend bundles
-        run: npm run build
 
       - name: Install ${{ matrix.browser }}
         run: npx playwright install --with-deps ${{ matrix.browser }}

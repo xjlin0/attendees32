@@ -13,9 +13,10 @@ class WhereaboutsConfig(AppConfig):
         address_address_model = django_apps.get_model("address.Address", require_ready=False)
 
         @pghistory.track(
-            pghistory.Snapshot('country.snapshot'),
-            pghistory.BeforeDelete('country.before_delete'),
-            related_name='history',
+            pghistory.InsertEvent('country.snapshot'),
+            pghistory.UpdateEvent('country.snapshot'),
+            pghistory.DeleteEvent('country.before_delete'),
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             model_name='CountryHistory',
             app_label='whereabouts'
         )
@@ -24,9 +25,10 @@ class WhereaboutsConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('state.snapshot'),
-            pghistory.BeforeDelete('state.before_delete'),
-            related_name='history',
+            pghistory.InsertEvent('state.snapshot'),
+            pghistory.UpdateEvent('state.snapshot'),
+            pghistory.DeleteEvent('state.before_delete'),
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             model_name='StateHistory',
             app_label='whereabouts'
         )
@@ -35,9 +37,10 @@ class WhereaboutsConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('locality.snapshot'),
-            pghistory.BeforeDelete('locality.before_delete'),
-            related_name='history',
+            pghistory.InsertEvent('locality.snapshot'),
+            pghistory.UpdateEvent('locality.snapshot'),
+            pghistory.DeleteEvent('locality.before_delete'),
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             model_name='LocalityHistory',
             app_label='whereabouts'
         )
@@ -46,9 +49,10 @@ class WhereaboutsConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('address.snapshot'),
-            pghistory.BeforeDelete('address.before_delete'),
-            related_name='history',
+            pghistory.InsertEvent('address.snapshot'),
+            pghistory.UpdateEvent('address.snapshot'),
+            pghistory.DeleteEvent('address.before_delete'),
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             model_name='AddressHistory',
             app_label='whereabouts'
         )

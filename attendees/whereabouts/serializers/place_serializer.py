@@ -1,6 +1,6 @@
 import uuid
 
-from address.models import Address, Locality, State
+from address.models import Address, Locality, State, to_python as address_to_python
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from rest_framework import serializers
@@ -279,6 +279,53 @@ class PlaceSerializer(serializers.ModelSerializer):
 
         return Address.objects.create(**clean_address_data)
 
+    def _validate_unique_place(self, organization, content_type, object_id, address, instance_id=None):
+        if organization is None or content_type is None or not object_id or address is None:
+            return
+        qs = Place.objects.filter(
+            is_removed=False,
+            organization=organization,
+            content_type=content_type,
+            object_id=object_id,
+            address=address,
+        )
+        if instance_id is not None:
+            qs = qs.exclude(pk=instance_id)
+        if qs.exists():
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": [
+                        "The fields organization, content_type, object_id, address must make a unique set."
+                    ]
+                }
+            )
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        place_data = self.initial_data if isinstance(self.initial_data, dict) else {}
+        address_data = place_data.get("address")
+        if isinstance(address_data, dict) and address_data.get("id"):
+            organization = attrs.get("organization") or (self.instance.organization if self.instance else None)
+            content_type = attrs.get("content_type") or (self.instance.content_type if self.instance else None)
+            object_id = attrs.get("object_id") or (self.instance.object_id if self.instance else None)
+            existing_address = Address.objects.filter(pk=address_data.get("id")).first()
+            if existing_address is not None:
+                check_fields = ("street_number", "route", "extra", "raw", "formatted")
+                unchanged = all(
+                    getattr(existing_address, f) == address_data[f]
+                    for f in check_fields
+                    if f in address_data
+                )
+                if unchanged:
+                    self._validate_unique_place(
+                        organization=organization,
+                        content_type=content_type,
+                        object_id=object_id,
+                        address=existing_address,
+                        instance_id=self.instance.id if self.instance else None,
+                    )
+        return attrs
+
     def create(self, validated_data):
         """
         Create or update `Place` instance, given the validated data.
@@ -293,16 +340,32 @@ class PlaceSerializer(serializers.ModelSerializer):
                 new_address_data = address_data.get("new_address", {})
                 if "address" in validated_data:
                     del validated_data["address"]
+                resolved_address = address_to_python(new_address_data)
+                self._validate_unique_place(
+                    organization=validated_data.get("organization"),
+                    content_type=validated_data.get("content_type"),
+                    object_id=validated_data.get("object_id"),
+                    address=resolved_address,
+                    instance_id=place_id,
+                )
                 place, _ = Place.objects.update_or_create(
                     id=place_id,
                     defaults=validated_data,
                 )
-                place.address = new_address_data
+                place.address = resolved_address
                 place.save()
                 return place
             else:
                 address = self._handle_address_update_or_fork(place_data, validated_data, is_update=False)
                 validated_data["address"] = address
+
+        self._validate_unique_place(
+            organization=validated_data.get("organization"),
+            content_type=validated_data.get("content_type"),
+            object_id=validated_data.get("object_id"),
+            address=validated_data.get("address"),
+            instance_id=place_id,
+        )
 
         place, _ = Place.objects.update_or_create(
             id=place_id,
@@ -324,16 +387,32 @@ class PlaceSerializer(serializers.ModelSerializer):
                 new_address_data = address_data.get("new_address", {})
                 if "address" in validated_data:
                     del validated_data["address"]
+                resolved_address = address_to_python(new_address_data)
+                self._validate_unique_place(
+                    organization=validated_data.get("organization", instance.organization),
+                    content_type=validated_data.get("content_type", instance.content_type),
+                    object_id=validated_data.get("object_id", instance.object_id),
+                    address=resolved_address,
+                    instance_id=instance.id,
+                )
                 place, _ = Place.objects.update_or_create(
                     id=instance.id,
                     defaults=validated_data,
                 )
-                place.address = new_address_data
+                place.address = resolved_address
                 place.save()
                 return place
             else:
                 address = self._handle_address_update_or_fork(place_data, validated_data, instance=instance, is_update=True)
                 validated_data["address"] = address
+
+        self._validate_unique_place(
+            organization=validated_data.get("organization", instance.organization),
+            content_type=validated_data.get("content_type", instance.content_type),
+            object_id=validated_data.get("object_id", instance.object_id),
+            address=validated_data.get("address", instance.address),
+            instance_id=instance.id,
+        )
 
         place, _ = Place.objects.update_or_create(
             id=instance.id,
