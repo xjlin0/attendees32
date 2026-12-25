@@ -4,97 +4,21 @@
   Attendee Update
 {% endblock title %}
 
-{% block extra_css %}
-  <link rel="stylesheet"
-        href="{% static 'devextreme/dx.light.compact.min.css' %}">
-{% endblock extra_css %}
-
 {% block extra_head %}
-  <script defer
-          type="text/javascript"
-          src="https://cdn3.devexpress.com/jslib/21.2.15/js/dx.web.js"
-          integrity="sha384-n0Qg+GKEj2b5PQ3GBb4eu8nef1Rvhjl7+Ry4ypKQ/ASzAgtqt4dDrM1yFB5HlSAn"
-          crossorigin="anonymous">
-  </script>
-  <script defer
-          type="text/javascript"
-          src="{% static 'js/whereabouts/nearest_neighbors.js' %}">
-  </script>
-
-  <script defer
-          type="text/javascript"
-          src="{% static 'js/persons/attendee_update_view.js' %}">
-  </script>
-  <script defer
-          type="text/javascript"
-          src="{% static 'js/persons/attendee_merge.js' %}">
+  <script type="module"
+          src="{% static 'js/bundles/attendee.bundle.js' %}">
   </script>
 {% endblock extra_head %}
 
 {% block content %}
-<div class="nav-buttons d-flex justify-content-between">
-  <div class="d-flex">
-    <h3 class="page-title">
-      Fetching attendee details ...
-    </h3>
-    {% if merged_from %}
-      <button type="button"
-              class="btn btn-sm btn-light border rounded-pill ms-2 align-self-center text-nowrap attendee-merge-chip"
-              title="Records merged into this one">
-        merged ×{{ merged_from|length }}
-      </button>
-    {% endif %}
-  </div>
-  <div class="spinner-border"
-       role="status">
-    <span class="sr-only">
-      Loading...
-    </span>
-  </div>
-  <div class="d-flex align-items-center form-actions">
-      {% if show_create_attendee %}
-        <div class="dropdown">
-          <button class="btn btn-outline-success btn-xs dropdown-toggle"
-                  type="button"
-                  id="dropdownMenuButton"
-                  data-bs-toggle="dropdown"
-                  aria-haspopup="true"
-                  aria-expanded="false">
-            +Add Person
-          </button>
-          <div class="dropdown-menu dropdown-menu-right"
-               aria-labelledby="dropdownMenuButton">
-            <a class="dropdown-item add-new-attendee btn btn-outline-success btn-xs"
-               title="add a new person WITHOUT families"
-               role="button"
-               href="new?familyName=without">
-              Add an unrelated person without families
-            </a>
-          </div>
-        </div>
-      {% endif %}
-      {% if can_merge and targeting_attendee_id != 'new' %}
-        <button type="button"
-                class="btn btn-outline-secondary btn-xs attendee-merge-button"
-                title="Merge this record with another record of the same person">
-          <span class="fas fa-user-friends" aria-hidden="true"></span>
-          Merge with another record…
-        </button>
-      {% endif %}
-      {% if targeting_attendee_id != 'new' %}
-        <div class="custom-switch button btn btn-outline-primary"
-             title="Click toggle to switch editing modes of the entire page">
-          <input type="checkbox"
-                 class="custom-control-input"
-                 id="custom-control-edit-checkbox">
-          <label class="custom-control-label"
-                 for="custom-control-edit-checkbox">
-            Editing
-          </label>
-        </div>
-      {% endif %}
-  </div>
-</div>
+{# Everything inside #app is replaced by the Vue page, so what it reads from here stays outside. #}
+{% csrf_token %}
+{{ divisions|json_script:"user-organization-divisions" }}
+{{ pasts_to_add|json_script:"organization-pasts-to-add" }}
+{{ grade_converter|json_script:"organization-grade-converter" }}
+
+{# The title line; the Vue page draws into it. #}
+<div class="attendee-page-header"></div>
 
 <div class="attendee-merge-notices">
   {% for merge in merged_from %}
@@ -131,76 +55,54 @@
   {% endfor %}
 </div>
 
-<div class="form-container">
-  <form id="attendee-update-form"
-        method="POST">
-    <input type="hidden"
-           name="attendee-id"
-           value="{{ targeting_attendee_id}}">
-    {% csrf_token %}
-    {{ divisions|json_script:"user-organization-divisions" }}
-    {{ pasts_to_add|json_script:"organization-pasts-to-add" }}
-    {{ grade_converter|json_script:"organization-grade-converter" }}
-    <div class="datagrid-attendee-update"
-         {% if request.user.is_superuser %}
-           data-can-add-personal-address="1"
-         {% endif %}
-         {% if see_all_attendees %}
-           data-see-all-attendees="1"
-         {% endif %}
-         data-teams-endpoint="{{teams_endpoint}}"
-         data-user-organization-directory-meet="{{user_organization_directory_meet|default_if_none:''}}"
-         data-attendee-contenttype-id="{{attendee_contenttype_id}}"
-         data-family-contenttype-id="{{folk_contenttype_id}}"
-         data-empty-image-link="{{empty_image_link}}"
-         data-meets-endpoint="{{meets_endpoint}}"
-         data-attendingmeets-endpoint="{{attendingmeets_endpoint}}"
-         data-geocoding-endpoint="{{geocoding_endpoint}}"
-         data-characters-endpoint="{{characters_endpoint}}"
-         data-organizational-characters-endpoint="{{organizational_characters_endpoint}}"
-         data-divisions-endpoint="{{divisions_endpoint}}"
-         data-addresses-endpoint="{{addresses_endpoint}}"
-         data-states-endpoint="{{states_endpoint}}"
-         data-relations-endpoint="{{relations_endpoint}}"
-         data-relationships-endpoint="{{relationships_endpoint}}"
-         data-pasts-endpoint="{{pasts_endpoint}}"
-         data-categories-endpoint="{{categories_endpoint}}"
-         data-registrations-endpoint="{{registrations_endpoint}}"
-         data-related-attendees-endpoint="{{related_attendees_endpoint}}"
-         data-attendee-families-endpoint="{{attendee_families_endpoint}}"
-         data-attendings-endpoint="{{attendings_endpoint}}"
-         data-assemblies-endpoint="{{assemblies_endpoint}}"
-         data-attendee-endpoint="{{attendee_endpoint}}"
-         data-family-attendees-endpoint="{{family_attendees_endpoint}}"
-         data-family-category-id="{{family_category_id}}"
-         data-attendee-search="{{attendee_search}}"
-         data-attendee-urn="{{attendee_urn}}"
-         >
-    </div>
-  </form>
-  <form id="attending-update-popup-form"
-        action="/persons/api/attendee_attendings/"
-        method="post">
-    <div class="popup-attending-update">
-    </div>
-  </form>
-  <form id="popup-more-contacts-form">
-    <div class="popup-more-contacts">
-    </div>
-  </form>
-  <form id="place-update-popup-form"
-        action="/whereabouts/api/datagrid_data_place/"
-        method="post">
-    <div class="popup-place-update">
-    </div>
-  </form>
-  <form id="family-attr-update-popup-form"
-        action="/persons/api/attendee_families/"
-        method="post">
-    <div class="popup-family-attr-update">
-    </div>
-  </form>
-  <div class="popup-nearest-neighbors" style="display: none;">
-  </div>
+<div id="app"
+     class="form-container"
+     data-targeting-attendee-id="{{ targeting_attendee_id }}"
+     {% if request.user.is_superuser %}
+       data-can-add-personal-address="1"
+     {% endif %}
+     {% if see_all_attendees %}
+       data-see-all-attendees="1"
+     {% endif %}
+     {% if show_create_attendee %}
+       data-show-create-attendee="1"
+     {% endif %}
+     {% if can_merge %}
+       data-can-merge="1"
+     {% endif %}
+     {% if merged_from %}
+       data-merged-count="{{ merged_from|length }}"
+     {% endif %}
+     data-teams-endpoint="{{teams_endpoint}}"
+     data-user-organization-directory-meet="{{user_organization_directory_meet|default_if_none:''}}"
+     data-attendee-contenttype-id="{{attendee_contenttype_id}}"
+     data-family-contenttype-id="{{folk_contenttype_id}}"
+     data-empty-image-link="{{empty_image_link}}"
+     data-meets-endpoint="{{meets_endpoint}}"
+     data-attendingmeets-endpoint="{{attendingmeets_endpoint}}"
+     data-geocoding-endpoint="{{geocoding_endpoint}}"
+     data-characters-endpoint="{{characters_endpoint}}"
+     data-organizational-characters-endpoint="{{organizational_characters_endpoint}}"
+     data-divisions-endpoint="{{divisions_endpoint}}"
+     data-addresses-endpoint="{{addresses_endpoint}}"
+     data-states-endpoint="{{states_endpoint}}"
+     data-relations-endpoint="{{relations_endpoint}}"
+     data-relationships-endpoint="{{relationships_endpoint}}"
+     data-pasts-endpoint="{{pasts_endpoint}}"
+     data-categories-endpoint="{{categories_endpoint}}"
+     data-registrations-endpoint="{{registrations_endpoint}}"
+     data-related-attendees-endpoint="{{related_attendees_endpoint}}"
+     data-attendee-families-endpoint="{{attendee_families_endpoint}}"
+     data-attendings-endpoint="{{attendings_endpoint}}"
+     data-assemblies-endpoint="{{assemblies_endpoint}}"
+     data-attendee-endpoint="{{attendee_endpoint}}"
+     data-family-attendees-endpoint="{{family_attendees_endpoint}}"
+     data-family-category-id="{{family_category_id}}"
+     data-attendee-search="{{attendee_search}}"
+     data-attendee-urn="{{attendee_urn}}"
+     data-attending-popup-action="/persons/api/attendee_attendings/"
+     data-place-popup-action="/whereabouts/api/datagrid_data_place/"
+     data-family-popup-action="/persons/api/attendee_families/"
+     >
 </div>
 {% endblock content %}

@@ -1,5 +1,5 @@
 import pytest
-from datetime import date
+from datetime import date, timedelta
 from django.core.exceptions import ValidationError
 from attendees.persons.models.enum import GenderEnum
 from attendees.persons.models import Attendee, Category, Relation
@@ -40,7 +40,9 @@ class TestAttendee:
             attendee.clean()
 
     def test_attendee_age(self):
-        actual_birthday = date(2000, 1, 1)
+        # Thirty and a half years ago, so the answer is 30 on whatever day the test runs. A fixed
+        # birthday compared with "days // 365" forgets the leap days and is a year out in late December.
+        actual_birthday = date.today() - timedelta(days=round(30.5 * 365.2425))
         attendee = Attendee(
             first_name="Jane",
             last_name="Smith",
@@ -49,8 +51,7 @@ class TestAttendee:
             division=self.division
         )
         attendee.save()
-        expected_age = (date.today() - actual_birthday).days // 365
-        assert attendee.age() == expected_age
+        assert attendee.age() == 30
 
     def test_attendee_str(self):
         attendee = Attendee(

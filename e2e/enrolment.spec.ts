@@ -30,7 +30,8 @@ async function selectEverything(page: Page) {
   // choices have arrived and quietly select nothing. The tags are the proof it
   // took, and the press is repeated until they appear.
   await page.waitForFunction(() => {
-    const editor = (window as any).Attendees?.attendingmeets?.filtersForm?.getEditor('meets');
+    const box = document.querySelector('div.selected-meets .dx-tagbox');
+    const editor = box && (window as any).DevExpress?.ui.dxTagBox.getInstance(box);
     const items = editor?.getDataSource()?.items() || editor?.option('items');
     return items && items.length > 0;
   }, { timeout: 15_000 }).catch(() => {});

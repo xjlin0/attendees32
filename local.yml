@@ -3,6 +3,7 @@ version: '3'
 volumes:
   local_postgres_data: {}
   local_postgres_data_backups: {}
+  local_frontend_node_modules: {}
 
 services:
   django: &django
@@ -70,7 +71,13 @@ services:
     working_dir: /app
     volumes:
       - .:/app:z
-    command: npm run watch
+      # The container keeps its own node_modules: a fresh clone has none, and one installed on a macOS or
+      # Windows host carries native packages (Rollup's, for one) that do not run on Linux.
+      - local_frontend_node_modules:/app/node_modules
+    # Install when the volume is empty or package-lock.json has changed since the last install.
+    command: >
+      sh -c "{ [ -x node_modules/.bin/vite ] && [ node_modules/.package-lock.json -nt package-lock.json ]; }
+      || npm ci; npm run watch"
 
   redis:
     platform: linux/amd64

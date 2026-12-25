@@ -115,6 +115,36 @@ describe('useFastOnboardForm composable', () => {
     });
   });
 
+  describe('linking an existing record', () => {
+    const typed = () => ({
+      attendee_id: null,
+      first_name: 'Jon',
+      last_name: 'Typed',
+      first_name2: '',
+      last_name2: '',
+      gender: 'MALE',
+      grade: '3',
+      food_pref: 'Milk',
+      insurer: 'Kaiser',
+      byear: '2018',
+      bmonth: '3',
+      bday: '5',
+      contacts: [{ type: 'phone', value: '5105550199' }],
+    }) as any;
+
+    it('keeps what was typed where the record is empty', () => {
+      const item = typed();
+      adoptCandidateIntoFormItem(item, { id: 'a', first_name: 'John', gender: null, contacts: {} }, false, []);
+      expect(item).toMatchObject({ ...typed(), attendee_id: 'a', first_name: 'John' });
+    });
+
+    it('takes over what the record has', () => {
+      const item = typed();
+      adoptCandidateIntoFormItem(item, { id: 'a', food_pref: 'Egg', grade_index: 0, actual_birthday: '2017-04-06' }, false, []);
+      expect(item).toMatchObject({ food_pref: 'Egg', grade: '0', byear: '2017', bmonth: '4', bday: '6' });
+    });
+  });
+
   describe('Form state and family tracking', () => {
     let form: ReturnType<typeof useFastOnboardForm>;
 

@@ -49,7 +49,6 @@ class CategoryAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 class PastAdmin(PgHistoryPage, admin.ModelAdmin):
@@ -270,7 +269,6 @@ class AttendingAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 class NoteAdmin(PgHistoryPage, admin.ModelAdmin):

@@ -29,11 +29,6 @@
           crossorigin="anonymous"
           referrerpolicy="no-referrer" />
 
-<!--      <link rel="preload"-->
-<!--            as="style"-->
-<!--            href="{% static 'bootstrap/bootstrap.min.css' %}"-->
-<!--            onload="this.rel='stylesheet'">-->
-
     <!-- Your stuff: Third-party CSS libraries go here -->
     {% compress css %}
     <!-- This file stores project-specific CSS, don't do preload/onload trick or it won't load when debug is False -->
@@ -45,23 +40,16 @@
     {% endblock extra_css%}
 
     {% endcompress css %}
+
+    <link rel="stylesheet" href="{% static 'css/bundles/app.bundle.css' %}">
+    {% block bundle_css %}
+    {% endblock bundle_css %}
     {% endblock css%}
     <!-- Le javascript
     ================================================== -->
     {# Placed at the top of the document so pages load faster with defer #}
     {% block javascript %}
-      <!-- Bootstrap JS -->
-<!--      <script defer-->
-<!--              src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.min.js" -->
-<!--              integrity="sha512-OvBgP9A2JBgiRad/mM36mkzXSXaJE9BEIENnVEmeZdITvwT09xnxLtT4twkCa8m/loMbPHsvPl0T8lRGVBwjlQ==" -->
-<!--              crossorigin="anonymous" -->
-<!--              referrerpolicy="no-referrer"> -->
-<!--      </script> -->
-      <script defer
-              src="https://code.jquery.com/jquery-3.7.1.min.js"
-              integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
-              crossorigin="anonymous">
-      </script>
+      <!-- Bootstrap 5 bundled with popper (pure Vanilla JS, no jQuery needed) -->
       <script defer
               comment="Bootstrap 5 bundled with popper"
               src="{% static 'bootstrap/bootstrap.bundle.min.js' %}">
@@ -73,19 +61,7 @@
       <script defer
               src="{% static 'fontawesome/fontawesome.min.js' %}">
       </script>
-      <!-- Your stuff: Third-party javascript libraries go here -->
-
-      <!-- place project specific Javascript in this file -->
-
-    {% compress js %}
-      <script defer
-              src="{% static 'js/shared/base.js' %}">
-      </script>
-      <script defer
-              src="{% static 'js/shared/utilities.js' %}">
-      </script>
-    {% endcompress js %}
-
+      <script type="module" src="{% static 'js/bundles/site.bundle.js' %}"></script>
     {% endblock javascript %}
 
     {% block extra_head %}
@@ -146,7 +122,7 @@
                     {% elif node.html_type == 'div'  %}
                       <div data-menu-id="{{node.id}}"
                         {% for key, value in node.infos.items %}
-                          {{key}}="{{value}}"
+                           {{key}}="{{value}}"
                         {% endfor %}>
                       </div>
                     {% endif %}
@@ -225,13 +201,6 @@
     {% block modal %}{% endblock modal %}
 
     {% block inline_javascript %}
-    {% comment %}
-    Script tags with only code, no src (defer by default). To run
-    with a "defer" so that you run inline code:
-    <script>
-      window.addEventListener('DOMContentLoaded', () => {/* Run whatever you want */});
-    </script>
-    {% endcomment %}
     {% endblock inline_javascript %}
   </body>
 </html>

@@ -234,7 +234,6 @@ class AttendanceAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 class AttendanceInline(admin.StackedInline):
@@ -289,7 +288,6 @@ class CharacterAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 class TeamAdmin(PgHistoryPage, admin.ModelAdmin):
@@ -382,7 +380,6 @@ class MeetAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 class GatheringAdmin(PgHistoryPage, admin.ModelAdmin):
@@ -432,7 +429,6 @@ class GatheringAdmin(PgHistoryPage, admin.ModelAdmin):
 
     class Media:
         css = {"all": ("css/admin.css",)}
-        js = ["js/admin/list_filter_collapse.js"]
 
 
 admin.site.register(MessageTemplate, MessageTemplateAdmin)

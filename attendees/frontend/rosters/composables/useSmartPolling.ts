@@ -1,11 +1,11 @@
-import { Ref } from 'vue';
 import { FilterState } from '../types';
 import { gatheringsRegistry, meetsMap } from './useLookups';
 
 const SYNC_POLLING_INTERVAL = 15000;
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
-export function useSmartPolling(gridInstanceRef: Ref<any>, filterData: FilterState) {
+/** Refreshes the grid every 15s while a shown gathering is running, unless someone is editing. */
+export function useSmartPolling(grid: () => any, filterData: FilterState) {
   let pollingTimer: any = null;
 
   const isAnyGatheringActiveNow = () => {
@@ -56,11 +56,12 @@ export function useSmartPolling(gridInstanceRef: Ref<any>, filterData: FilterSta
     if (document.hidden) return;
     if ((window as any).Attendees?.utilities?.editingEnabled) return;
     if (!filterData.meets || filterData.meets.length === 0) return;
-    if (!gridInstanceRef.value) return;
+    const instance = grid();
+    if (!instance) return;
     if (!isAnyGatheringActiveNow()) return;
 
     try {
-      await gridInstanceRef.value.refresh();
+      await instance.refresh();
     } catch (e) {
       console.warn('Smart polling refresh skipped or failed:', e);
     }

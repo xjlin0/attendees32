@@ -371,7 +371,14 @@ SOCIALACCOUNT_ADAPTER = "attendees.users.adapters.SocialAccountAdapter"
 # test run — which signs in dozens of times from one address, and deliberately
 # gets the password wrong once — does not spend the rest of its session locked
 # out. Production and development keep the default.
+#
+# The same run also signs in more than thirty times a minute when it is quick,
+# which is allauth's own limit on sign-in attempts of any kind per IP; a test
+# that lands on the wrong side of it gets "429 Too Many Requests" instead of
+# the page it asked for. That limit is overridable for the same reason, and
+# its default is allauth's.
 ACCOUNT_RATE_LIMITS = {
+    "login": env("DJANGO_LOGIN_RATE_LIMIT", default="30/m/ip"),
     "login_failed": env("DJANGO_LOGIN_FAILED_RATE_LIMIT", default="3/10m"),
 }
 ACCOUNT_UNIQUE_EMAIL = True
