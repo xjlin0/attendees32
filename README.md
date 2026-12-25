@@ -275,6 +275,38 @@ DJANGO_SECRET_KEY=<<production Django secret key>>
 * Clear out mfa to save an user lost phones `DELETE FROM mfa_authenticator WHERE user_id=<<user` id>>;`
 </details>
 
+## Upgrading an existing server from PostgreSQL 13 to 17
+<details>
+  <summary>Click to expand all</summary>
+
+PostgreSQL 17 does not start on a data volume written by 13 (`database files are incompatible with server`; the data is not touched), so the data moves by backup and restore. Plan for downtime. For a local machine replace `production` by `local` everywhere, volume names included.
+
+1. **Before updating the code**, stop what writes to the database, then back it up, and keep a copy outside docker:
+```
+docker-compose -f production.yml stop django celeryworker celerybeat flower
+docker-compose -f production.yml exec postgres backup
+docker-compose -f production.yml exec postgres backups
+docker cp $(docker-compose -f production.yml ps -q postgres):/backups ./backups
+```
+2. Stop everything (**without** `-v`, which would delete the backups too), and keep a copy of the old data volume for going back. `docker volume ls` shows its real name, usually `attendees32_production_postgres_data`:
+```
+docker-compose -f production.yml down
+docker volume create attendees32_postgres13_data
+docker run --rm -v attendees32_production_postgres_data:/from:ro -v attendees32_postgres13_data:/to alpine cp -a /from/. /to/
+```
+3. Check that the backup and the copy are there, then remove the old data volume: `docker volume rm attendees32_production_postgres_data`
+4. Update the code, build, and restore into the new PostgreSQL:
+```
+docker-compose -f production.yml build
+docker-compose -f production.yml up -d postgres
+docker-compose -f production.yml logs postgres   # wait for "database system is ready to accept connections"
+docker-compose -f production.yml exec postgres restore <<backup file name>>
+```
+5. Start everything: `docker-compose -f production.yml up -d`
+
+To go back: stop everything, check out the previous code, copy `attendees32_postgres13_data` back into a new, empty `attendees32_production_postgres_data`, and build only PostgreSQL again (`docker-compose -f production.yml build postgres`). Whatever was entered since the move is not in that copy.
+</details>
+
 ## Apache Proxy configuration
 Since the Django server is running on port 8008, you can use Apache to proxy the requests to the Django server. Here is an example configuration for Apache:
 ```
