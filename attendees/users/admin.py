@@ -13,14 +13,18 @@ from attendees.persons.models import PgHistoryPage
 from attendees.users.forms import UserChangeForm, UserCreationForm
 
 from .models import Menu, MenuAuthGroup
+import logging
 import os
 import subprocess
+import tempfile
 from datetime import datetime
 from django.urls import path
 from django.conf import settings
-from django.http import StreamingHttpResponse, HttpResponse
+from django.http import FileResponse, HttpResponse
+from django.shortcuts import redirect
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 admin.site.unregister(Group)
 
@@ -106,7 +110,6 @@ class UserAdmin(PgHistoryPage, auth_admin.UserAdmin):
         pwd = request.POST.get('pwd', '')
         if not request.user.check_password(pwd):
             messages.error(request, "Incorrect admin password. Backup cancelled.")
-            from django.shortcuts import redirect
             return redirect(request.META.get('HTTP_REFERER', '..'))
 
         filename = f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql.gz"
@@ -115,44 +118,30 @@ class UserAdmin(PgHistoryPage, auth_admin.UserAdmin):
         env = os.environ.copy()
         env['PGPASSWORD'] = db_config['PASSWORD']
         
-        # 移除 -F c 讓 pg_dump 產出預設的 Plain-text SQL
+        # 不使用 -F c，讓 pg_dump 產出預設的 Plain-text SQL；-Z 直接輸出 gzip 壓縮
         pg_cmd = [
             'pg_dump',
+            '-Z', '6',
             '-h', db_config['HOST'],
             '-p', str(db_config['PORT']),
             '-U', db_config['USER'],
             db_config['NAME']
         ]
 
+        # Dump to a temporary file and answer only once pg_dump has succeeded: a response that streams while the dump
+        # runs has already promised a good backup by the time it fails, and the user keeps an empty file.
+        dump = tempfile.TemporaryFile()
         try:
-            # 第一段：執行 pg_dump
-            pg_process = subprocess.Popen(pg_cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            
-            # 第二段：將 pg_dump 的輸出導向給 gzip 進行即時壓縮
-            gzip_process = subprocess.Popen(['gzip', '-c'], stdin=pg_process.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            
-            # 關閉 pg_process 在主程序的 stdout，讓它完全交給 gzip，避免 deadlock
-            pg_process.stdout.close()
+            subprocess.run(pg_cmd, env=env, stdout=dump, stderr=subprocess.PIPE, check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            dump.close()
+            reason = (getattr(e, 'stderr', None) or b'').decode('utf-8', 'replace').strip() or str(e)
+            logger.error("Database backup failed: %s", reason)
+            messages.error(request, f"Database backup failed, nothing was downloaded. {reason}")
+            return redirect('admin:users_user_changelist')
 
-            def file_iterator(proc):
-                while True:
-                    chunk = proc.stdout.read(8192)
-                    if not chunk:
-                        break
-                    yield chunk
-                proc.stdout.close()
-                proc.wait()
-                if proc.returncode != 0:
-                    stderr_output = proc.stderr.read().decode('utf-8')
-                    print(f"gzip error: {stderr_output}")
-
-            # content_type 改為 gzip
-            response = StreamingHttpResponse(file_iterator(gzip_process), content_type='application/gzip')
-            response['Content-Disposition'] = f'attachment; filename="{filename}"'
-            return response
-
-        except Exception as e:
-            return HttpResponse(f"Backup failed to start: {str(e)}", status=500)
+        dump.seek(0)
+        return FileResponse(dump, as_attachment=True, filename=filename, content_type='application/gzip')
 
     def get_fieldsets(self, request, obj=None):
         if not obj:
