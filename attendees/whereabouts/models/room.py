@@ -52,12 +52,13 @@ class Room(TimeStampedModel, SoftDeletableModel, Utility):
         )
 
 
-class RoomsHistory(pghistory.get_event_model(
+class RoomsHistory(pghistory.create_event_model(
     Room,
-    pghistory.Snapshot('room.snapshot'),
-    pghistory.BeforeDelete('room.before_delete'),
-    name='RoomsHistory',
-    related_name='history',
+    pghistory.InsertEvent('room.snapshot'),
+    pghistory.UpdateEvent('room.snapshot'),
+    pghistory.DeleteEvent('room.before_delete'),
+    model_name='RoomsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

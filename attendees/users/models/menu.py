@@ -122,12 +122,13 @@ class Menu(MPTTModel, TimeStampedModel, SoftDeletableModel):
         ).exists()
 
 
-class MenusHistory(pghistory.get_event_model(
+class MenusHistory(pghistory.create_event_model(
     Menu,
-    pghistory.Snapshot('menu.snapshot'),
-    pghistory.BeforeDelete('menu.before_delete'),
-    name='MenusHistory',
-    related_name='history',
+    pghistory.InsertEvent('menu.snapshot'),
+    pghistory.UpdateEvent('menu.snapshot'),
+    pghistory.DeleteEvent('menu.before_delete'),
+    model_name='MenusHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

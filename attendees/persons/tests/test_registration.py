@@ -1,7 +1,9 @@
 import pytest
 from attendees.users.models import User
 from attendees.persons.models.enum import GenderEnum
-from attendees.persons.models import Registration, Attendee, Category, Relation
+from attendees.persons.models import Attendee, Attending, Category, Registration, Relation
+from attendees.persons.serializers import RegistrationSerializer
+from attendees.persons.serializers.attending_minimal_serializer import AttendingMinimalSerializer
 from attendees.whereabouts.models import Division, Organization
 from attendees.occasions.models import Assembly
 from django.contrib.auth.models import Group
@@ -72,3 +74,89 @@ class TestRegistration:
 
         with pytest.raises(Registration.DoesNotExist):
             Registration.objects.get(id=registration_id)
+
+    def test_serializer_create_without_registrant_for_adult(self):
+        serializer = RegistrationSerializer(data={"assembly": self.assembly.id})
+        assert serializer.is_valid(), serializer.errors
+        registration = serializer.save()
+        assert registration.assembly == self.assembly
+        assert registration.registrant is None
+
+    def test_serializer_put_without_registrant_preserves_existing_registrant(self):
+        registration = Registration.objects.create(
+            assembly=self.assembly,
+            registrant=self.attendee,
+            infos={"price": "100"},
+        )
+        serializer = RegistrationSerializer(
+            instance=registration,
+            data={"assembly": self.assembly.id, "infos": {"price": "200"}},
+        )
+        assert serializer.is_valid(), serializer.errors
+        assert "registrant" not in serializer.validated_data
+        updated = serializer.save()
+        updated.refresh_from_db()
+        assert updated.registrant_id == self.attendee.id
+        assert updated.infos == {"price": "200"}
+
+    def test_serializer_explicit_null_clears_registrant(self):
+        registration = Registration.objects.create(
+            assembly=self.assembly,
+            registrant=self.attendee,
+        )
+        serializer = RegistrationSerializer(
+            instance=registration,
+            data={"assembly": self.assembly.id, "registrant": None},
+        )
+        assert serializer.is_valid(), serializer.errors
+        updated = serializer.save()
+        updated.refresh_from_db()
+        assert updated.registrant is None
+
+    def test_attending_serializer_update_without_registrant_preserves_existing_registrant(self):
+        registration = Registration.objects.create(
+            assembly=self.assembly,
+            registrant=self.attendee,
+        )
+        attending = Attending.objects.create(
+            attendee=self.attendee,
+            registration=registration,
+            category="primary",
+        )
+        serializer = AttendingMinimalSerializer(
+            instance=attending,
+            data={
+                "category": "primary",
+                "registration": {"assembly": self.assembly.id, "infos": {"credit": "10"}},
+            },
+        )
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        registration.refresh_from_db()
+        assert registration.registrant_id == self.attendee.id
+        assert registration.infos == {"credit": "10"}
+
+    def test_serializer_rejects_duplicate_assembly_and_registrant(self):
+        existing = Registration.objects.create(
+            assembly=self.assembly,
+            registrant=self.attendee,
+        )
+        dup_serializer = RegistrationSerializer(
+            data={"assembly": self.assembly.id, "registrant": str(self.attendee.id)}
+        )
+        assert not dup_serializer.is_valid()
+        assert "non_field_errors" in dup_serializer.errors
+
+        # Updating the existing registration itself is allowed
+        self_update = RegistrationSerializer(
+            instance=existing,
+            data={"assembly": self.assembly.id, "registrant": str(self.attendee.id)},
+        )
+        assert self_update.is_valid(), self_update.errors
+
+        # Soft-deleting allows creating a new active registration
+        existing.delete()
+        recreate = RegistrationSerializer(
+            data={"assembly": self.assembly.id, "registrant": str(self.attendee.id)}
+        )
+        assert recreate.is_valid(), recreate.errors

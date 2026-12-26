@@ -133,12 +133,13 @@ class Meet(TimeStampedModel, SoftDeletableModel, Utility):
         )
 
 
-class MeetsHistory(pghistory.get_event_model(
+class MeetsHistory(pghistory.create_event_model(
     Meet,
-    pghistory.Snapshot('meet.snapshot'),
-    pghistory.BeforeDelete('meet.before_delete'),
-    name='MeetsHistory',
-    related_name='history',
+    pghistory.InsertEvent('meet.snapshot'),
+    pghistory.UpdateEvent('meet.snapshot'),
+    pghistory.DeleteEvent('meet.before_delete'),
+    model_name='MeetsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

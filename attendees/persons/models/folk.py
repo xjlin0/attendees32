@@ -80,12 +80,13 @@ class Folk(TimeStampedModel, SoftDeletableModel):
         ]
 
 
-class FolksHistory(pghistory.get_event_model(
+class FolksHistory(pghistory.create_event_model(
     Folk,
-    pghistory.Snapshot('folk.snapshot'),
-    pghistory.BeforeDelete('folk.before_delete'),
-    name='FolksHistory',
-    related_name='history',
+    pghistory.InsertEvent('folk.snapshot'),
+    pghistory.UpdateEvent('folk.snapshot'),
+    pghistory.DeleteEvent('folk.before_delete'),
+    model_name='FolksHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

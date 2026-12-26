@@ -119,12 +119,13 @@ class Gathering(TimeStampedModel, SoftDeletableModel, Utility):
     #     }
 
 
-class GatheringsHistory(pghistory.get_event_model(
+class GatheringsHistory(pghistory.create_event_model(
     Gathering,
-    pghistory.Snapshot('gathering.snapshot'),
-    pghistory.BeforeDelete('gathering.before_delete'),
-    name='GatheringsHistory',
-    related_name='history',
+    pghistory.InsertEvent('gathering.snapshot'),
+    pghistory.UpdateEvent('gathering.snapshot'),
+    pghistory.DeleteEvent('gathering.before_delete'),
+    model_name='GatheringsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

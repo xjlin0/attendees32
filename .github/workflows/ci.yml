@@ -43,5 +43,8 @@ jobs:
       - name: Run Django Tests
         run:  timeout 500 docker compose -f local.yml run django pytest
 
+      - name: Build Sphinx Docs
+        run:  timeout 300 docker compose -f local.yml run --rm docs sphinx-build -b html . ./_build/html
+
       - name: Tear down the Stack
         run:  docker compose -f local.yml down

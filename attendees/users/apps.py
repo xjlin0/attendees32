@@ -18,10 +18,11 @@ class UsersConfig(AppConfig):
         user_model._meta.get_field('email')._unique = True
 
         @pghistory.track(
-            pghistory.Snapshot('group.snapshot'),
-            pghistory.BeforeDelete('group.before_delete'),
+            pghistory.InsertEvent('group.snapshot'),
+            pghistory.UpdateEvent('group.snapshot'),
+            pghistory.DeleteEvent('group.before_delete'),
             model_name='GroupsHistory',
-            related_name='history',
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             app_label='users',
         )
         class GroupProxy(group_model):
@@ -29,11 +30,10 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(  # Track events to permission group relationships
-            pghistory.AfterInsert('permission.add'),
-            pghistory.BeforeDelete('permission.remove'),
+            pghistory.InsertEvent('permission.add'),
+            pghistory.DeleteEvent('permission.remove'),
             model_name='GroupPermissionsHistory',
-            obj_fk=None,
-            related_name='history',
+            obj_field=None,
             app_label='users',
         )
         class GroupPermissionProxy(group_model.permissions.through):
@@ -41,11 +41,10 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(  # Track events to user group relationships
-            pghistory.AfterInsert('group.add'),
-            pghistory.BeforeDelete('group.remove'),
+            pghistory.InsertEvent('group.add'),
+            pghistory.DeleteEvent('group.remove'),
             model_name='UserGroupsHistory',
-            obj_fk=None,
-            related_name='history',
+            obj_field=None,
             app_label='users',
         )
         class UserGroupProxy(user_model.groups.through):
@@ -53,10 +52,11 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('permission.snapshot'),
-            pghistory.BeforeDelete('permission.before_delete'),
+            pghistory.InsertEvent('permission.snapshot'),
+            pghistory.UpdateEvent('permission.snapshot'),
+            pghistory.DeleteEvent('permission.before_delete'),
             model_name='PermissionsHistory',
-            related_name='history',
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             app_label='users',
         )
         class PermissionProxy(auth_permission_model):
@@ -64,11 +64,10 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(  # Track events to user group relationships
-            pghistory.AfterInsert('user_permission.add'),
-            pghistory.BeforeDelete('user_permission.remove'),
+            pghistory.InsertEvent('user_permission.add'),
+            pghistory.DeleteEvent('user_permission.remove'),
             model_name='UserPermissionsHistory',
-            obj_fk=None,
-            related_name='history',
+            obj_field=None,
             app_label='users',
         )
         class UserPermissionProxy(user_model.user_permissions.through):
@@ -76,10 +75,11 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('emailaddress.snapshot'),
-            pghistory.BeforeDelete('emailaddress.before_delete'),
+            pghistory.InsertEvent('emailaddress.snapshot'),
+            pghistory.UpdateEvent('emailaddress.snapshot'),
+            pghistory.DeleteEvent('emailaddress.before_delete'),
             model_name='EmailAddressHistory',
-            related_name='history',
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             app_label='users',
         )
         class EmailAddressProxy(emailaddress_model):
@@ -87,10 +87,11 @@ class UsersConfig(AppConfig):
                 proxy = True
 
         @pghistory.track(
-            pghistory.Snapshot('emailconfirmation.snapshot'),
-            pghistory.BeforeDelete('emailconfirmation.before_delete'),
+            pghistory.InsertEvent('emailconfirmation.snapshot'),
+            pghistory.UpdateEvent('emailconfirmation.snapshot'),
+            pghistory.DeleteEvent('emailconfirmation.before_delete'),
             model_name='EmailConfirmationHistory',
-            related_name='history',
+            obj_field=pghistory.ObjForeignKey(related_name='history'),
             app_label='users',
         )
         class EmailConfirmationProxy(emailconfirmation_model):

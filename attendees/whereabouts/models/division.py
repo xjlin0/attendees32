@@ -58,12 +58,13 @@ class Division(TimeStampedModel, SoftDeletableModel, Utility):
         return "%s" % self.display_name
 
 
-class DivisionsHistory(pghistory.get_event_model(
+class DivisionsHistory(pghistory.create_event_model(
     Division,
-    pghistory.Snapshot('division.snapshot'),
-    pghistory.BeforeDelete('division.before_delete'),
-    name='DivisionsHistory',
-    related_name='history',
+    pghistory.InsertEvent('division.snapshot'),
+    pghistory.UpdateEvent('division.snapshot'),
+    pghistory.DeleteEvent('division.before_delete'),
+    model_name='DivisionsHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)

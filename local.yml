@@ -1,5 +1,3 @@
-version: '3'
-
 volumes:
   local_postgres_data: {}
   local_postgres_data_backups: {}
@@ -14,9 +12,14 @@ services:
     image: attendees_local_django
     container_name: django
     depends_on:
-      - postgres
-      - redis
-      - mailhog
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
+      frontend:
+        condition: service_healthy
     volumes:
       - .:/app:z
     env_file:
@@ -78,6 +81,11 @@ services:
     command: >
       sh -c "{ [ -x node_modules/.bin/vite ] && [ node_modules/.package-lock.json -nt package-lock.json ]; }
       || npm ci; npm run watch"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "[ -s attendees/static/css/bundles/app.bundle.css ] && [ -s attendees/static/js/bundles/site.bundle.js ]"]
+      interval: 2s
+      timeout: 2s
+      retries: 150  # up to 5 minutes for cold npm ci + vite build
 
   redis:
     platform: linux/amd64

@@ -44,12 +44,13 @@ class Suite(TimeStampedModel, SoftDeletableModel, Utility):
         )
 
 
-class SuitesHistory(pghistory.get_event_model(
+class SuitesHistory(pghistory.create_event_model(
     Suite,
-    pghistory.Snapshot('suite.snapshot'),
-    pghistory.BeforeDelete('suite.before_delete'),
-    name='SuitesHistory',
-    related_name='history',
+    pghistory.InsertEvent('suite.snapshot'),
+    pghistory.UpdateEvent('suite.snapshot'),
+    pghistory.DeleteEvent('suite.before_delete'),
+    model_name='SuitesHistory',
+    obj_field=pghistory.ObjForeignKey(related_name='history'),
 )):
     pgh_id = models.BigAutoField(primary_key=True, serialize=False)
     pgh_created_at = models.DateTimeField(auto_now_add=True)
