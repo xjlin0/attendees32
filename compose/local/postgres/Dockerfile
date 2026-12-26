@@ -1,4 +1,4 @@
-FROM postgis/postgis:13-3.5
+FROM postgis/postgis:17-3.5
 #  instruct local Dockerfile to directly COPY the maintenance scripts straight from the production folder
 COPY ./compose/production/postgres/maintenance /usr/local/bin/maintenance
 RUN chmod +x /usr/local/bin/maintenance/*
