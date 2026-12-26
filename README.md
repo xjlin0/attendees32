@@ -1,6 +1,6 @@
 # Attendees
 
-Attendees in Django 4.2
+Attendees in Django 5.2
 ## An app for general event management
 - Tracking who/when/where/what of any activities with attendance records.
 - Monolith architecture on docker [![Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/) and Javascript([DevExtreme](https://js.devexpress.com/Licensing/#NonCommercial)) with Postgres/PostGIS & Redis
@@ -308,6 +308,30 @@ docker-compose -f production.yml exec postgres bash -c 'psql -U "$POSTGRES_USER"
 5. Start everything: `docker-compose -f production.yml up -d`
 
 To go back: stop everything, check out the previous code, copy `attendees32_postgres13_data` back into a new, empty `attendees32_production_postgres_data`, and build only PostgreSQL again (`docker-compose -f production.yml build postgres`). Whatever was entered since the move is not in that copy.
+</details>
+
+## Upgrading an existing server from Django 4.2 to 5.2
+<details>
+  <summary>Click to expand all</summary>
+
+Django 5.2 needs PostgreSQL 14 or later: finish the move to PostgreSQL 17 above first. For a local machine replace `production` by `local` everywhere.
+
+1. **Before updating the code**, stop what writes to the database and back it up:
+```
+docker-compose -f production.yml stop django celeryworker celerybeat flower
+docker-compose -f production.yml exec postgres backup
+docker-compose -f production.yml exec postgres backups
+docker cp $(docker-compose -f production.yml ps -q postgres):/backups ./backups
+```
+2. Update the code, build, migrate and start. Django 5.2 itself adds no migrations, so `migrate` only applies the ones this server has not run yet:
+```
+git pull origin main
+docker-compose -f production.yml build
+docker-compose -f production.yml run --rm django python manage.py migrate
+docker-compose -f production.yml run --rm django python manage.py update_content_types
+docker-compose -f production.yml up -d
+```
+To go back: stop the same services, check out the previous code, build and start. Only if `migrate` applied something in step 2, also restore the backup from step 1 before starting (`docker-compose -f production.yml exec postgres restore <<backup file name>>`); whatever was entered since the upgrade is not in it.
 </details>
 
 ## Apache Proxy configuration
@@ -670,6 +694,7 @@ PermissionError: [Errno 13] Permission denied: '/usr/local/lib/python3.9/site-pa
   - [x] each model level version
   - [ ] document aggregation level version
   - [x]  [2PR#25](https://github.com/xjlin0/attendees32/pull/25) upgrade to django-pghistory v2.4+ for various bug fixes.
+- [x] upgrade to Django 5.2LTS
 - [x] [New repo] upgrade to Django 3.2LTS for support of DEFAULT_AUTO_FIELD
    -[x] accept partial date on all attending/past, etc django-date-extensions or django_partial_date. Also use Javascript solution to make yearless date back to 1800, so birthday of "1999 August" will be 08-01-1999 and "May 24th" will be 05-24-1800
    -[x] 3.1: use Django JSONField instead of Postgres JSONField
