@@ -302,7 +302,9 @@ docker-compose -f production.yml build
 docker-compose -f production.yml up -d postgres
 docker-compose -f production.yml logs postgres   # wait for "database system is ready to accept connections"
 docker-compose -f production.yml exec postgres restore <<backup file name>>
+docker-compose -f production.yml exec postgres bash -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ANALYZE"'
 ```
+   The last command refreshes the statistics PostgreSQL plans its queries with. Without them some pages can take minutes.
 5. Start everything: `docker-compose -f production.yml up -d`
 
 To go back: stop everything, check out the previous code, copy `attendees32_postgres13_data` back into a new, empty `attendees32_production_postgres_data`, and build only PostgreSQL again (`docker-compose -f production.yml build postgres`). Whatever was entered since the move is not in that copy.
