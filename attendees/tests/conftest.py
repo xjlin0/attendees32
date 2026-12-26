@@ -11,6 +11,7 @@ first, which keeps a reused database from accumulating a second congregation.
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
@@ -30,6 +31,10 @@ def golden(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
         call_command("flush", "--noinput", verbosity=0)
         dataset = build_golden_dataset(load_seed=True)
+        # Autovacuum may have sampled a table before its rows were committed. The planner then takes it for empty and
+        # can choose a plan that runs for minutes, until CI's timeout ends the run.
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE")
     yield dataset
     with django_db_blocker.unblock():
         call_command("flush", "--noinput", verbosity=0)
