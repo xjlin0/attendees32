@@ -100,13 +100,16 @@ SECURE_CONTENT_TYPE_NOSNIFF = env.bool(
 # # https://django-storages.readthedocs.io/en/latest/backends/amazon-S3.html#cloudfront
 # AWS_S3_CUSTOM_DOMAIN = env("DJANGO_AWS_S3_CUSTOM_DOMAIN", default=None)
 # aws_s3_domain = AWS_S3_CUSTOM_DOMAIN or f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
-# STATIC
+# STATIC & MEDIA
 # ------------------------
-STATICFILES_STORAGE = "attendees.utils.staticfiles.NoSourceMapCompressedManifestStaticFilesStorage"
+# https://docs.djangoproject.com/en/dev/ref/settings/#std-setting-STORAGES
+STORAGES = {
+    "default": {"BACKEND": "attendees.utils.storages.MediaRootS3Boto3Storage"},
+    "staticfiles": {
+        "BACKEND": "attendees.utils.staticfiles.NoSourceMapCompressedManifestStaticFilesStorage"
+    },
+}
 WHITENOISE_MAX_AGE = 28800    # 8 hours in seconds
-# MEDIA
-# ------------------------------------------------------------------------------
-DEFAULT_FILE_STORAGE = "attendees.utils.storages.MediaRootS3Boto3Storage"
 # MEDIA_URL = f"https://{aws_s3_domain}/media/"
 
 # EMAIL
