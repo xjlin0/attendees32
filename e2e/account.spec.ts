@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto';
 
+import type { Page } from '@playwright/test';
+
 import { PASSWORD } from './golden';
 import { expect, test, visit } from './fixtures';
 
@@ -52,6 +54,50 @@ function totp(base32Secret: string, at: number = Date.now()): string {
   return `${binary % 10 ** 6}`.padStart(6, '0');
 }
 
+const TOTP_PERIOD = 30_000;
+
+/**
+ * A code with enough life left to be typed and submitted.
+ *
+ * The server takes a code only within its own 30 seconds, so one read at the
+ * very end of a period has expired by the time the form arrives.
+ */
+async function freshTotp(page: Page, base32Secret: string): Promise<string> {
+  const left = TOTP_PERIOD - (Date.now() % TOTP_PERIOD);
+  if (left < 10_000) await page.waitForTimeout(left + 500);
+  return totp(base32Secret);
+}
+
+/** The second factor a journey has switched on and not yet off again. */
+let enrolledSecret: string | null = null;
+
+/**
+ * Take the second factor off a login whose journey failed before doing so.
+ * With it still on, the retry is asked for a code it has no secret for.
+ */
+async function removeSecondFactor(page: Page, base32Secret: string) {
+  await page.context().clearCookies();
+  await page.goto('/accounts/login/', { waitUntil: 'domcontentloaded' });
+  await page.fill("input[name='login']", SPARE);
+  await page.fill("input[name='password']", PASSWORD);
+  await Promise.all([
+    page.waitForURL((url) => !url.pathname.startsWith('/accounts/login')),
+    page.click("button[type='submit'], input[type='submit']"),
+  ]);
+  if (!/authenticate/.test(page.url())) return; // it never got switched on
+
+  // A code works once, and the journey may have spent the current one.
+  await page.waitForTimeout(TOTP_PERIOD - (Date.now() % TOTP_PERIOD) + 500);
+  await page.fill("input[name='code']", totp(base32Secret));
+  await Promise.all([
+    page.waitForURL((url) => !/authenticate/.test(url.pathname)),
+    page.click("button[type='submit'], input[type='submit']"),
+  ]);
+  await page.goto('/accounts/2fa/totp/deactivate/', { waitUntil: 'domcontentloaded' });
+  await page.click("button[type='submit'], input[type='submit']");
+  await page.waitForLoadState('domcontentloaded');
+}
+
 /**
  * Put the spare login back on its usual password, whatever it is on now.
  *
@@ -60,7 +106,14 @@ function totp(base32Secret: string, at: number = Date.now()): string {
  * after it — including the ones in the other browser project, which run later
  * against the same database.
  */
-test.afterEach(async ({ page }) => {
+test.afterEach(async ({ page }, testInfo) => {
+  if (enrolledSecret) {
+    const secret = enrolledSecret;
+    enrolledSecret = null;
+    testInfo.setTimeout(testInfo.timeout + 2 * TOTP_PERIOD);
+    await removeSecondFactor(page, secret);
+  }
+
   const candidates = [PASSWORD, `${PASSWORD}-turned-over`];
   for (const candidate of candidates) {
     await page.context().clearCookies();
@@ -194,7 +247,8 @@ test.describe('a member turns on a second factor', () => {
       /^[A-Z2-7]{16,}$/,
     );
 
-    await page.fill("input[name='code']", totp(secret));
+    enrolledSecret = secret;
+    await page.fill("input[name='code']", await freshTotp(page, secret));
     await page.click("button[type='submit'], input[type='submit']");
     await expect(page.locator('body')).not.toContainText(/incorrect code/i);
 
@@ -207,7 +261,7 @@ test.describe('a member turns on a second factor', () => {
       page.waitForURL(/2fa|authenticate/),
       page.click("button[type='submit'], input[type='submit']"),
     ]);
-    await page.fill("input[name='code']", totp(secret));
+    await page.fill("input[name='code']", await freshTotp(page, secret));
     await Promise.all([
       page.waitForURL((url) => !/authenticate/.test(url.pathname)),
       page.click("button[type='submit'], input[type='submit']"),
@@ -228,5 +282,6 @@ test.describe('a member turns on a second factor', () => {
       page.click("button[type='submit'], input[type='submit']"),
     ]);
     await expect(page).not.toHaveURL(/2fa|authenticate/);
+    enrolledSecret = null;
   });
 });
