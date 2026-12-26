@@ -50,6 +50,10 @@ message_info "Creating a new database..."
 createdb --owner="${POSTGRES_USER}"
 
 message_info "Applying the backup to the new database..."
-gunzip -c "${backup_filename}" | psql "${POSTGRES_DB}"
+# Newer pg_dump releases (17.6 and later, such as the one behind the admin's download) wrap the dump in \restrict and
+# \unrestrict, which an older psql does not know: harmless before, but an error that stops the restore here.
+gunzip -c "${backup_filename}" \
+    | sed -E '/^\\(un)?restrict [[:alnum:]]+$/d' \
+    | psql -v ON_ERROR_STOP=1 "${POSTGRES_DB}"
 
 message_success "The '${POSTGRES_DB}' database has been restored from the '${backup_filename}' backup."

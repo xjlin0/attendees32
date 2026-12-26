@@ -295,8 +295,9 @@ docker volume create attendees32_postgres13_data
 docker run --rm -v attendees32_production_postgres_data:/from:ro -v attendees32_postgres13_data:/to alpine cp -a /from/. /to/
 ```
 3. Check that the backup and the copy are there, then remove the old data volume: `docker volume rm attendees32_production_postgres_data`
-4. Update the code, build, and restore into the new PostgreSQL:
+4. Update the code, build, and restore into the new PostgreSQL. The restore stops at the first error:
 ```
+git pull origin main
 docker-compose -f production.yml build
 docker-compose -f production.yml up -d postgres
 docker-compose -f production.yml logs postgres   # wait for "database system is ready to accept connections"
