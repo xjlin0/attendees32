@@ -305,7 +305,12 @@ docker-compose -f production.yml exec postgres restore <<backup file name>>
 docker-compose -f production.yml exec postgres bash -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ANALYZE"'
 ```
    The last command refreshes the statistics PostgreSQL plans its queries with. Without them some pages can take minutes.
-5. Start everything: `docker-compose -f production.yml up -d`
+5. Bring the restored database up to date with the new code, then start everything. Production does not run migrations when it starts:
+```
+docker-compose -f production.yml run --rm django python manage.py migrate
+docker-compose -f production.yml run --rm django python manage.py update_content_types
+docker-compose -f production.yml up -d
+```
 
 To go back: stop everything, check out the previous code, copy `attendees32_postgres13_data` back into a new, empty `attendees32_production_postgres_data`, and build only PostgreSQL again (`docker-compose -f production.yml build postgres`). Whatever was entered since the move is not in that copy.
 </details>
