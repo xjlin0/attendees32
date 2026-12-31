@@ -15,6 +15,9 @@ on:
     paths-ignore: [ "docs/**" ]
 
 
+permissions:
+  contents: read
+
 jobs:
   # With no caching at all the entire ci process takes 4m 30s to complete!
   pytest:
@@ -24,6 +27,8 @@ jobs:
 
       - name: Checkout Code Repository
         uses: actions/checkout@v3
+        with:
+          persist-credentials: false  # the steps run code of the pull request
 
       - name: show docker compose version
         run: docker compose -v

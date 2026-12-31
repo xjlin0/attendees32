@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main, master ]
 
+permissions:
+  contents: read
+
 jobs:
   e2e-test:
     timeout-minutes: 60
@@ -13,6 +16,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        persist-credentials: false  # the steps run code of the pull request
 
     - name: Use Node.js
       uses: actions/setup-node@v4
@@ -45,16 +50,12 @@ jobs:
         # Load your natural key fixture
         docker compose -f local.yml run --rm django python manage.py loaddata fixtures/ci_seed.json
 
-    # The specs sign in as `jack` from ci_seed.json. Set his password here
-    # rather than relying on the C_PASSWORD secret alone: GitHub does not give
-    # secrets to pull requests from forks, so without this every spec that
-    # signs in fails on any outside contribution. The secret is still used
-    # when it is there; otherwise a throwaway password is made for this run.
+    # The specs sign in as `jack` from ci_seed.json, with a throwaway password
+    # made for this run. Not a repository secret: the specs are code of the pull
+    # request and could send it anywhere, and forks don't get secrets anyway.
     - name: Give jack a password for this run
-      env:
-        C_PASSWORD_SECRET: ${{ secrets.C_PASSWORD }}
       run: |
-        C_PASSWORD="${C_PASSWORD_SECRET:-$(openssl rand -hex 24)}"
+        C_PASSWORD="$(openssl rand -hex 24)"
         echo "::add-mask::$C_PASSWORD"
         echo "C_PASSWORD=$C_PASSWORD" >> "$GITHUB_ENV"
         export C_PASSWORD
