@@ -272,7 +272,11 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
             )
 
         if gathering_id:  # elif is needed since using the very same function to add attendingmeet by gathering or meet
-            gathering = get_object_or_404(Gathering, pk=gathering_id)
+            gathering = get_object_or_404(
+                Gathering,
+                pk=gathering_id,
+                meet__assembly__division__organization=self.request.user.organization,
+            )
             attendee_to_attendingmeets_cache = AttendingMeetService.flip_attendingmeet_by_existing_attending(self.request.user, [instance], gathering.meet.id, True, None)
             # AttendanceService.join_attendance([instance], gathering, attendee_to_attendingmeets_cache)
         elif meet and meet.assembly.division.organization == self.request.user.organization:

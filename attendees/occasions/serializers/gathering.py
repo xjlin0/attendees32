@@ -1,9 +1,12 @@
 from rest_framework import serializers
 
 from attendees.occasions.models import Gathering
+from attendees.occasions.serializers.same_organization import SameOrganizationMixin
 
 
-class GatheringSerializer(serializers.ModelSerializer):
+class GatheringSerializer(SameOrganizationMixin, serializers.ModelSerializer):
+    organization_paths = {"meet": "assembly.division.organization_id"}
+
     site = serializers.CharField(read_only=True)
     gathering_label = serializers.CharField(read_only=True)
 

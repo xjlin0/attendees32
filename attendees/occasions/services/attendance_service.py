@@ -5,9 +5,10 @@ from django.conf import settings
 from django.db.models import F, Q, CharField, Value, When, Case, Count
 from django.db.models.functions import Concat, Trim
 from django.contrib.postgres.aggregates.general import StringAgg
+from rest_framework.exceptions import NotFound
 from rest_framework.utils import json
 from attendees.occasions.models import Attendance, Character, Gathering, Meet
-from attendees.persons.models import Attendee, AttendingMeet, Category, Utility
+from attendees.persons.models import Attendee, Attending, AttendingMeet, Category, Utility
 from attendees.persons.services import AttendeeService
 
 
@@ -438,9 +439,28 @@ class AttendanceService:
         return orderby_dict.keys()
 
     @staticmethod
+    def changeable_by(user):
+        """
+        :return: the Attendances the user may open or change: those of the user's organization, and unless the user
+        can see everyone there, only of attendees the user schedules or registered.
+        """
+        attendances = Attendance.objects.filter(
+            gathering__meet__assembly__division__organization=user.organization
+        )
+        if user.can_see_all_organizational_meets_attendees():
+            return attendances
+        if not hasattr(user, 'attendee'):
+            return attendances.none()
+        return attendances.filter(
+            Q(attending__attendee__in=user.attendee.scheduling_attendees())
+            |
+            Q(attending__registration__registrant=user.attendee)
+        )
+
+    @staticmethod
     def create_or_update_attendance(user, data, context=None):
         """
-        Creates or updates an Attendance record.
+        Creates or updates an Attendance record, only within the user's organization.
         If gathering is missing or null, finds or creates the gathering first using GatheringService.
         """
         from rest_framework import serializers
@@ -462,6 +482,27 @@ class AttendanceService:
             gathering_id = None
             data_dict['gathering'] = None
 
+        # Every id below comes from the caller, so each is looked up within the user's organization. This happens
+        # before a gathering may be created, so that a refused request leaves nothing behind.
+        attending_id = data_dict.get('attending')
+        if attending_id:
+            if not str(attending_id).isdigit() or not Attending.objects.filter(
+                pk=attending_id, attendee__division__organization=user.organization
+            ).exists():
+                raise serializers.ValidationError({"attending": f"Attending not found for: {attending_id}"})
+
+        attendance_id = data_dict.get('id')
+        if attendance_id and (
+            not str(attendance_id).isdigit()
+            or not AttendanceService.changeable_by(user).filter(pk=attendance_id).exists()
+        ):
+            raise NotFound("No Attendance matches the given query.")
+
+        if gathering_id and not Gathering.objects.filter(
+            pk=gathering_id, meet__assembly__division__organization=user.organization
+        ).exists():
+            raise serializers.ValidationError({"gathering": f"Gathering not found for: {gathering_id}"})
+
         if not gathering_id:
             meet = data_dict.get('meet')
             if not meet and data_dict.get('attending'):
@@ -475,15 +516,19 @@ class AttendanceService:
             start = data_dict.get('gathering_start') or data_dict.get('start')
             if not meet or not start:
                 raise serializers.ValidationError({"gathering": "Gathering ID or (meet and start time) is required."})
+            meet_lookup = {'pk': int(meet)} if str(meet).isdigit() else {'slug': meet}
+            meet_obj = Meet.objects.filter(
+                assembly__division__organization=user.organization, **meet_lookup
+            ).first()
+            if not meet_obj:
+                raise serializers.ValidationError({"gathering": f"Meet not found for: {meet}"})
             try:
-                gathering_obj, _ = GatheringService.get_or_create_single_gathering(meet, start)
+                gathering_obj, _ = GatheringService.get_or_create_single_gathering(meet_obj, start)
             except Exception as e:
                 raise serializers.ValidationError({"gathering": str(e)})
             gathering_id = gathering_obj.id
             data_dict['gathering'] = gathering_id
 
-        # Check if attendance already exists for this attending and gathering
-        attendance_id = data_dict.get('id')
         if gathering_id:
             gathering_obj = Gathering.objects.filter(pk=gathering_id).select_related('meet').first()
             if gathering_obj and gathering_obj.meet:
@@ -501,6 +546,7 @@ class AttendanceService:
                         or Character.objects.filter(assembly=gathering_obj.meet.assembly).values_list('id', flat=True).first()
                     )
 
+        # Check if attendance already exists for this attending and gathering
         if not attendance_id:
             existing_attendance = Attendance.objects.filter(
                 attending_id=data_dict.get('attending'),
@@ -511,8 +557,11 @@ class AttendanceService:
                 attendance_id = existing_attendance.id
                 data_dict['id'] = attendance_id
 
+        context = {**(context or {}), 'user': user}
         if attendance_id:
-            instance = Attendance.objects.get(pk=attendance_id)
+            instance = AttendanceService.changeable_by(user).filter(pk=attendance_id).first()
+            if instance is None:
+                raise NotFound("No Attendance matches the given query.")
             serializer = AttendanceEtcSerializer(instance, data=data_dict, partial=True, context=context)
         else:
             serializer = AttendanceEtcSerializer(data=data_dict, context=context)
@@ -540,6 +589,7 @@ class AttendanceService:
             start__lte=gathering.finish,
             attending__is_removed=False,
             attending__attendee__is_removed=False,
+            attending__attendee__division__organization=user.organization,
         ).select_related("attending")
 
         existing_attending_ids = set(

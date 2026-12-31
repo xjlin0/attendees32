@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
 from attendees.occasions.models import Attendance
+from attendees.occasions.serializers.same_organization import (
+    ATTENDANCE_ORGANIZATION_PATHS,
+    SameOrganizationMixin,
+)
 
 
-class AttendanceSerializer(serializers.ModelSerializer):
+class AttendanceSerializer(SameOrganizationMixin, serializers.ModelSerializer):
+    organization_paths = ATTENDANCE_ORGANIZATION_PATHS
+
     class Meta:
         model = Attendance
         fields = [

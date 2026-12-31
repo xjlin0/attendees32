@@ -38,6 +38,11 @@ to the token only when the group's name is in that meet's allowed groups.
 anything is made. The same grant can be made later from the meet's own
 settings, like for any other group.
 
+The token only reads meets, gatherings and attendances. Any write to them made
+with an API token is refused with a 403, whatever groups its user is in, and
+the gatherings and attendances of a meet that was not granted are left out just
+like the meet itself (`attendees/users/authorization/meet_scope.py`).
+
 The command never moves anything between organizations; it errors instead.
 Its final output is exactly the values Tally's configuration wants
 (`A32_API_BASE_URL`, `A32_TOKEN`, `A32_DIVISION_ID`). What the run was given
@@ -79,3 +84,4 @@ All under token auth (`Authorization: Token …`), all JSON:
   which is the sweep Tally's roster read is built on.
 
 Covered by `attendees/persons/tests/test_tally_integration.py`.
+What a token may not do is covered by `attendees/occasions/tests/test_organization_scope.py`.

@@ -11,10 +11,11 @@ from schedule.models import EventRelation
 from attendees.occasions.models import Meet
 from attendees.occasions.serializers.meet import MeetSerializer
 from attendees.persons.models import Attendee, AttendingMeet
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyMeetsViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyMeetsViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows Meet to be viewed or edited.
     """

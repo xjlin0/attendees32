@@ -1,10 +1,16 @@
 from rest_framework import serializers
 
 from attendees.occasions.models import Attendance
+from attendees.occasions.serializers.same_organization import (
+    ATTENDANCE_ORGANIZATION_PATHS,
+    SameOrganizationMixin,
+)
 from attendees.persons.models import Utility
 
 
-class AttendanceEtcSerializer(serializers.ModelSerializer):
+class AttendanceEtcSerializer(SameOrganizationMixin, serializers.ModelSerializer):
+    organization_paths = ATTENDANCE_ORGANIZATION_PATHS
+
     gathering__meet__assembly = serializers.IntegerField(read_only=True, source='assembly')
     gathering__meet = serializers.IntegerField(read_only=True, source='meet')
     gathering__display_name = serializers.CharField(read_only=True, source='gathering_name')

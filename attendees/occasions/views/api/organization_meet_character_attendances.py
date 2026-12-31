@@ -13,11 +13,12 @@ from attendees.occasions.models import Attendance
 from attendees.occasions.serializers import AttendanceEtcSerializer
 from attendees.occasions.services import AttendanceService
 from attendees.persons.models import Utility
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 logger = logging.getLogger(__name__)
 
 
-class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
+class ApiOrganizationMeetCharacterAttendancesViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows Team to be viewed or edited.
     Todo 20220514: add DrfSpyGuard and needed seeds json
@@ -25,6 +26,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = AttendanceEtcSerializer
+    meet_prefix = "gathering__meet__"
 
     def handle_exception(self, exc):
         if isinstance(exc, (DjangoValidationError, serializers.ValidationError)):
@@ -103,7 +105,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
                                  |
                                  Q(infos__icontains=search_value)), Q.AND)
 
-                counters = Attendance.objects.filter(filters).values(group_column).order_by(group_column).annotate(count=Count('*'))  # Count(group_column) won't count null values
+                counters = self.limit_to_caller(Attendance.objects.filter(filters)).values(group_column).order_by(group_column).annotate(count=Count('*'))  # Count(group_column) won't count null values
                 return Response(Utility.group_count(group_column, counters))
 
             serializer = self.get_serializer(page, many=True)
@@ -131,15 +133,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
             )  # order_by('gathering','start')
             # Todo: add group colume to orderby_list
             if pk:
-                filters = Q(
-                    gathering__meet__assembly__division__organization=current_user_organization
-                ).add(Q(pk=pk), Q.AND)
-                if not current_user.can_see_all_organizational_meets_attendees():
-                    filters.add((Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
-                                 |
-                                 Q(attending__registration__registrant=current_user.attendee)), Q.AND)
-
-                return Attendance.objects.filter(filters)
+                return AttendanceService.changeable_by(current_user).filter(pk=pk)
 
             else:
                 if group_string:

@@ -8,16 +8,18 @@ from rest_framework.exceptions import AuthenticationFailed
 from attendees.occasions.serializers import AttendanceSerializer
 from attendees.occasions.services import AttendanceService
 from attendees.users.authorization import PeekOther
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationAttendancesViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationAttendancesViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows Attendances to be viewed.   All authenticated user (and
     the users kids/care receiver)'s Attendance will be shown.
     """
 
     serializer_class = AttendanceSerializer
+    meet_prefix = "gathering__meet__"
 
     def get_queryset(self):
         """

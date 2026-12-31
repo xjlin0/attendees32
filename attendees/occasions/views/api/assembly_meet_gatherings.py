@@ -7,15 +7,17 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from attendees.occasions.serializers import GatheringSerializer
 from attendees.occasions.services import GatheringService
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiAssemblyMeetGatheringsViewSet(viewsets.ModelViewSet):
+class ApiAssemblyMeetGatheringsViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows Team to be viewed or edited.
     """
 
     serializer_class = GatheringSerializer
+    meet_prefix = "meet__"
 
     def get_queryset(self):
         if self.request.user.belongs_to_divisions_of([self.kwargs["division_slug"]]):

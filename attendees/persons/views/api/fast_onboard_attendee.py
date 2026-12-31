@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attendees.persons.services import FastOnboardService
+from attendees.users.authorization.meet_scope import TokenReadOnly
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ class ApiFastOnboardAttendeeViewSet(viewsets.ViewSet):
     family folk association, and gathering attendance check-in.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TokenReadOnly]  # it records attendances
 
     def handle_exception(self, exc):
         if isinstance(exc, DjangoValidationError):

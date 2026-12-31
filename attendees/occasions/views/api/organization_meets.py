@@ -9,9 +9,10 @@ from schedule.models import EventRelation
 from attendees.occasions.models import Meet
 from attendees.occasions.serializers.meet import MeetSerializer
 from attendees.persons.models import Utility
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 
-class OrganizationMeetsViewSet(viewsets.ModelViewSet):
+class OrganizationMeetsViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows all/grouped Meet in current user's organization filtered by date to be viewed or edited.
     ps. Generally speaking meets canNOT be filtered by start/finish unless specified sinces user may want to see future/past ones.

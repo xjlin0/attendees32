@@ -13,14 +13,16 @@ from attendees.occasions.serializers import GatheringSerializer
 from attendees.occasions.services import AttendanceService, GatheringService
 from attendees.persons.models import Utility
 from attendees.users.models import Menu
+from attendees.users.authorization.meet_scope import MeetScopedMixin
 
 
-class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
+class ApiOrganizationMeetGatheringsViewSet(MeetScopedMixin, viewsets.ModelViewSet):
     """
     API endpoint that allows Team to be viewed or edited.
     """
 
     serializer_class = GatheringSerializer
+    meet_prefix = "meet__"
 
     def list(self, request, *args, **kwargs):
         """
@@ -55,7 +57,7 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
                              ), Q.OR)
                     filters.add(search_filters, Q.AND)
 
-                counters = Gathering.objects.filter(filters).values(group_column).order_by(group_column).annotate(count=Count(group_column))
+                counters = self.limit_to_caller(Gathering.objects.filter(filters)).values(group_column).order_by(group_column).annotate(count=Count(group_column))
                 return Response(Utility.group_count(group_column, counters))
 
             serializer = self.get_serializer(page, many=True)

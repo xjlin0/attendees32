@@ -2,9 +2,15 @@ from rest_framework import serializers
 
 from attendees.occasions.models import Meet
 from attendees.occasions.serializers.meet_list_serializer import MeetListSerializer
+from attendees.occasions.serializers.same_organization import SameOrganizationMixin
 
 
-class MeetSerializer(serializers.ModelSerializer):
+class MeetSerializer(SameOrganizationMixin, serializers.ModelSerializer):
+    organization_paths = {
+        "assembly": "division.organization_id",
+        "major_character": "assembly.division.organization_id",
+    }
+
     assembly_name = serializers.CharField(required=False)
     schedule_rules = serializers.JSONField(read_only=True)
     show_attendee_infos = serializers.SerializerMethodField(read_only=True)
