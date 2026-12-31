@@ -6,7 +6,7 @@ Every test acts as somebody signed in against records which are not theirs. The 
 """
 import base64
 from datetime import timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,6 +15,8 @@ from address.models import Address
 from allauth.mfa.totp.internal import auth as totp_auth
 from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.db.models import Prefetch
 from django.urls import reverse
 from PIL import Image
 from rest_framework.exceptions import ValidationError
@@ -813,7 +815,7 @@ class TestSecondBatch:
             assert response.status_code == 200
             assert len(response.context[key]) == 50
 
-    def test_165_names_are_text_in_mails(self, mailoutbox):
+    def test_165_names_are_text_in_mails(self, golden, mailoutbox):
         template = MessageTemplate.objects.create(
             organization=Organization.objects.first(), type="t",
             templates={"subject": "{meet_name}", "html_content": "<b>{meet_name}</b> {number_created}"},
@@ -825,6 +827,81 @@ class TestSecondBatch:
         body = mailoutbox[0].alternatives[0][0]
         assert body.startswith("<b>R&amp;D") and "<a" not in body and body.endswith("</b> 3")
         assert "\n" not in mailoutbox[0].subject
+
+    def test_166_onboarding_does_not_check_in_the_paused(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        menu, _ = Menu.objects.get_or_create(
+            url_name="rosters_list_view", organization=client.user.organization, defaults={"display_name": "rosters"},
+        )
+        MenuAuthGroup.objects.update_or_create(
+            menu=menu, auth_group=client.user.groups.first(), defaults={"read": True, "write": True},
+        )
+        meet = Meet.objects.get(slug=MeetSlugs.CHINESE_SERVICE)
+        joined = AttendingMeet.objects.filter(meet=meet, finish__gte=Utility.now_with_timezone()).exclude(
+            category_id=Attendee.PAUSED_CATEGORY).first()
+        attendee = joined.attending.attendee
+        form = {"meet_slug": meet.slug, "attendees_data": [{
+            "attendee_id": str(attendee.pk), "first_name": "Renamed", "last_name": "x", "gender": "MALE",
+        }]}
+        AttendingMeet.objects.filter(pk=joined.pk).update(category_id=Attendee.PAUSED_CATEGORY)
+        before = Attendance.objects.count()
+        refused = client.post("/persons/api/fast_onboard_attendee/", form, format="json")
+        assert refused.status_code == 400 and "paused" in refused.content.decode()
+        attendee.refresh_from_db()
+        assert Attendance.objects.count() == before and attendee.first_name != "Renamed"
+
+        AttendingMeet.objects.filter(pk=joined.pk).update(category_id=Attendee.SCHEDULED_CATEGORY)
+        assert client.post("/persons/api/fast_onboard_attendee/", form, format="json").status_code == 201
+
+    @pytest.mark.parametrize("required_at", ["check_in", "check_out", None])
+    def test_167_a_required_signature_is_required(self, signing, golden, required_at):
+        attendance = attendance_of(a_gathering())
+        meet = attendance.gathering.meet
+        meet.infos["signature_required_at"] = required_at
+        meet.save()
+        Attendance.objects.filter(pk=attendance.pk).update(category_id=1, finish=None, file=None)
+
+        def patch_with(**data):
+            serializer = AttendanceEtcSerializer(Attendance.objects.get(pk=attendance.pk), data=data, partial=True)
+            if serializer.is_valid():
+                serializer.save()
+                return True
+            assert set(serializer.errors) == {"encoded_file"}
+            return False
+
+        arrive, leave = {"category": 9}, {"finish": Utility.now_with_timezone().isoformat()}
+        assert patch_with(**arrive) is (required_at != "check_in")
+        assert patch_with(**arrive, encoded_file=an_image("red"))
+        assert patch_with(infos={"note": "late"})
+        assert patch_with(**leave) is (required_at != "check_out")
+        assert patch_with(**leave, encoded_file=an_image("blue"))
+        assert patch_with(file=None) is (required_at is None)
+        assert patch_with(category=1, start=None, finish=None, file=None)
+
+    def test_170_envelopes_and_directories_skip_addresses_moved_out_of(self, golden):
+        member = golden.attendee("chen_zhiming")
+        folk = Folk.objects.create(division=member.division, category_id=FAMILY, display_name="Chen")
+        for order, (name, finish) in enumerate((("former", "2020-01-01"), ("current", None), ("later", "2999-01-01"))):
+            Place.objects.create(
+                organization=member.division.organization, display_name=name, display_order=order, finish=finish,
+                content_type=ContentType.objects.get_for_model(Folk), object_id=str(folk.pk),
+                address=Address.objects.create(raw=name),
+            )
+        folk = Folk.objects.prefetch_related(Prefetch("places", queryset=FolkService.current_places())).get(pk=folk.pk)
+        assert [place.display_name for place in folk.places.all()] == ["current", "later"]
+        assert folk.places.first().display_name == "current"
+
+    def test_171_names_do_not_control_the_terminal(self):
+        student = {"name": "Bo\x1b[2J\nroot# \u202eok 陳", "old_grade_name": "G1", "new_grade_name": "G2"}
+        result = {
+            "organizations": [{"name": "o", "slug": "o", "status": "ok", "updated_count": 1, "capped_count": 0,
+                               "students": [student]}],
+            "total_updated": 1, "total_capped": 0, "organizations_processed": 1, "organizations_skipped": 0,
+        }
+        out = StringIO()
+        with patch("attendees.persons.management.commands.advance_grades.advance_grades", return_value=result):
+            call_command("advance_grades", verbosity=2, stdout=out)
+        assert "Bo\\x1b[2J\\nroot# \\u202eok 陳: G1 -> G2" in out.getvalue()
 
 
 class TestMfaOfTheAdmin:

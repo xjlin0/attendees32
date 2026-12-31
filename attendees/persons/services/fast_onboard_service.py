@@ -770,6 +770,11 @@ class FastOnboardService:
 
         created_attendees_info = []
         for att in created_attendees:
+            if AttendingMeet.objects.filter(  # as the roster search tells: paused people cannot be joined
+                attending__attendee=att, meet=meet, is_removed=False, category=Attendee.PAUSED_CATEGORY,
+            ).exists():
+                raise ValidationError({"attendee_id": f"{att.display_label} is paused, please contact administrator."})
+
             attending = att.attendings.first()
             if not attending:
                 attending = Attending.objects.create(

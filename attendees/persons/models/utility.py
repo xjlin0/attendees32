@@ -683,6 +683,11 @@ class Utility:
         return {'data': group_counts, 'totalCount': total_count}
 
     @staticmethod
+    def printable(text):
+        """For terminals: line breaks and control sequences in what users typed are shown, not obeyed."""
+        return "".join(char if char.isprintable() else repr(char)[1:-1] for char in str(text))
+
+    @staticmethod
     def bounded_int(value, default, lowest, highest):
         """The number a client sent, kept between the bounds; the default when it isn't a number."""
         try:

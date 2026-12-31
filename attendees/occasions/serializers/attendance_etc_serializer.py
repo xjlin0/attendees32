@@ -3,7 +3,7 @@ from PIL import Image
 from rest_framework import serializers
 
 from attendees.occasions.models import Attendance
-from attendees.persons.models import Utility
+from attendees.persons.models import Attendee, Utility
 from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
@@ -35,6 +35,29 @@ class AttendanceEtcSerializer(OrganizationScopedRelationsMixin, serializers.Mode
     attending__attendee__last_name = serializers.CharField(read_only=True)
     attending__attendee__first_name2 = serializers.CharField(read_only=True)
     attending__attendee__last_name2 = serializers.CharField(read_only=True)
+
+    def validate(self, attrs):
+        """
+        meet.infos.signature_required_at: checking in ("check_in"), or being checked out ("check_out"), comes with a
+        signature. Undoing it and other changes of the attendance don't need one.
+        """
+        attrs = super().validate(attrs)
+        old = self.instance
+        gathering = attrs.get("gathering") or getattr(old, "gathering", None)
+        meet = getattr(gathering, "meet", None)
+        required_at = (getattr(meet, "infos", None) or {}).get("signature_required_at")
+
+        def reached(category, finish):
+            attended = category is not None and category.pk == Attendee.ATTENDED_CATEGORY
+            return attended and (required_at == "check_in" or (required_at == "check_out" and finish is not None))
+
+        if reached(attrs.get("category", getattr(old, "category", None)), attrs.get("finish", getattr(old, "finish", None))):
+            signed = attrs.get("encoded_file") or attrs.get("file")
+            already = old is not None and reached(old.category, old.finish)
+            removing = "file" in attrs and bool(old and old.file)
+            if not signed and (removing or not already):
+                raise serializers.ValidationError({"encoded_file": "A signature is required."})
+        return attrs
 
     def validate_encoded_file(self, value):
         """Only an image, as the roster's signature pad sends it: "data:image/jpeg;base64,..."."""

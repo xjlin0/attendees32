@@ -11,6 +11,13 @@ from attendees.whereabouts.services import PlaceService
 
 class FolkService:
     @staticmethod
+    def current_places():
+        """The places not moved out of, to print addresses from."""
+        return Place.objects.filter(
+            Q(finish__isnull=True) | Q(finish__gte=Utility.now_with_timezone().date()), is_removed=False,
+        ).select_related('address__locality__state')
+
+    @staticmethod
     def families_in_directory(directory_meet_id, member_meet_id, row_limit=26, targeting_attendee_id=None, divisions=[]):
         """
         It generates data for printing/previewing single or participating families in chosen divisions.
@@ -73,7 +80,7 @@ class FolkService:
                 Prefetch('folkattendee_set', queryset=listed_members, to_attr='directory_members'),
                 Prefetch(
                     'places',  # in the places' own order (by display_order): the first is the family's address
-                    queryset=Place.objects.select_related('address__locality__state'),
+                    queryset=FolkService.current_places(),
                     to_attr='directory_places',
                 ),
             )
@@ -330,7 +337,7 @@ class FolkService:
             ).prefetch_related(
                 'folkattendee_set',
                 'attendees',
-                Prefetch('places', queryset=Place.objects.select_related('address__locality__state')),
+                Prefetch('places', queryset=FolkService.current_places()),
             ).annotate(
                 householder_last_name=Subquery(attendee_subquery.values_list('last_name')[:1]),
                 householder_first_name=Subquery(attendee_subquery.values_list('first_name')[:1]),
