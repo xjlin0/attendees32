@@ -63,10 +63,39 @@ All text/background pairs meet **≥ 4.5:1** contrast (WCAG 1.4.3), and interact
 
 ---
 
+## Responsive & Ultrawide Layout Architecture
+
+The shell adapts smoothly across four viewport tiers (inspired by modern church-management workflows such as ChurchTrac and ChurchCRM):
+
+| Viewport Tier | Breakpoint | Layout Pattern |
+| --- | --- | --- |
+| **Mobile** | `< 768px` | Slide-out navigation drawer + fixed safe-area bottom nav (`Home`, `Roll Call`, `People`, `My Info`), stacked single-column forms, `44×44px` minimum touch targets, hidden DataGrid drag-group panel. |
+| **Tablet** | `768px – 1199px` | Slide-out drawer + responsive 2-column forms, `44×44px` touch targets, DevExtreme `columnHidingEnabled` to prevent column crushing. |
+| **Desktop** | `1200px – 1599px` | Collapsible left sidebar (`240px`, persisted in `localStorage`) + fluid full-width DataGrid canvas; centered readable max-width (`780–960px`) for forms and print configurators. |
+| **Ultrawide** | `≥ 1600px` | **3-Pane Master–Detail workspace**: Left navigation sidebar (`240px`) + Center searchable list/DataGrid (flexible `1fr`) + Right docked detail inspector (`440px`, collapsible) so coworkers can browse the congregation or roll call in the center while viewing/editing an attendee's profile, family, and contacts on the right without page-hopping. |
+
+---
+
+## Multilingual Support (`EN` / `繁體中文` / `简体中文`)
+
+Rather than hard-coding mixed bilingual strings in templates and Vue components, the revamp supports a user-facing language switcher (`EN | 繁 | 简`) in the topbar alongside the Light/Dark theme toggle:
+
+- **Django Templates**: Leverage Django's built-in `LocaleMiddleware`, `{% translate %}` / `{% blocktranslate %}`, and `POST /i18n/setlang/` (`django.views.i18n.set_language`) with `LANGUAGES = [('en', 'English'), ('zh-hant', '繁體中文'), ('zh-hans', '简体中文')]`.
+- **Vue 3 Components**: Expose Django's `JavaScriptCatalog` (`/jsi18n/`) so Vue components call `window.gettext(...)` / `ngettext(...)` from the same `.po`/`.mo` translation catalogs without duplicating strings.
+- **Data Parity**: Member names, divisions, and notes continue to display both CJK and Latin scripts natively using the unified Noto Sans TC / SC font stack.
+
+---
+
+## Interactive Mockup & Visual Walkthrough
+
+- **Live Clickable Mockup (Stage 0–4 preview):** https://vrwarp.github.io/attendees/ — includes interactive toggles for **Light/Dark**, **Ultrawide 3-Pane / Desktop / Mobile**, and **English / 繁體中文 / 简体中文** before later-stage code is merged.
+
+---
+
 ## Roadmap Branch Sequence
 
-1. `ui/stage-0-design-spec` (off `main`) — This specification document.
+1. `ui/stage-0-design-spec` (off `main`) — This specification document & interactive design mockup.
 2. `ui/stage-1-critical-fixes` (off `main`) — P0 horizontal overflow, contrast, markup fixes + Playwright visual regression baseline.
 3. `ui/stage-2-design-system` (stacked on Stage 1) — Styling-only update: Bootstrap 5.3 + Sass tokens + Noto Sans TC/SC + Light/Dark mode + DevExtreme & Django Admin theming.
-4. `ui/stage-3-layout-revamp` (stacked on Stage 2) — Conservative revamp: collapsible desktop sidebar, mobile drawer/bottom-nav, fluid DataGrids, semantic landmarks, 44px mobile touch targets, mobile Roll Call cards.
-5. `ui/stage-4-workflow-revamp` (stacked on Stage 3) — Ambitious revamp: role-aware Home dashboard, unified Attendee Hub, 1-tap mobile Roll Call, guided Print Configurators.
+4. `ui/stage-3-layout-revamp` (stacked on Stage 2) — Conservative revamp: collapsible desktop sidebar, mobile drawer/bottom-nav, fluid DataGrids, semantic landmarks, 44px mobile touch targets, mobile Roll Call ergonomics.
+5. `ui/stage-4-workflow-revamp` (stacked on Stage 3) — Ambitious revamp: role-aware Home dashboard, unified Attendee Hub, Ultrawide 3-pane master–detail, multilingual switcher (`EN / 繁 / 简`), and guided Print Configurators.
