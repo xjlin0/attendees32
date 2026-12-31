@@ -13,6 +13,7 @@ from attendees.occasions.models import Attendance
 from attendees.occasions.serializers import AttendanceEtcSerializer
 from attendees.occasions.services import AttendanceService
 from attendees.persons.models import Utility
+from attendees.users.authorization.access import ATTENDANCE_WRITING_PAGES, require_write_on_pages
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,11 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = AttendanceEtcSerializer
+    #: What the attendance grids can group by
+    GROUP_COLUMNS = (
+        "attending", "category", "character", "finish", "gathering", "gathering__meet", "gathering__meet__assembly",
+        "start", "team",
+    )
 
     def handle_exception(self, exc):
         if isinstance(exc, (DjangoValidationError, serializers.ValidationError)):
@@ -47,17 +53,30 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+    def require_write(self):
+        require_write_on_pages(
+            self.request.user, ATTENDANCE_WRITING_PAGES, "You do not have permission to change attendances."
+        )
+
     def create(self, request, *args, **kwargs):
+        self.require_write()
         attendance = AttendanceService.create_or_update_attendance(
             user=request.user,
             data=request.data,
             context=self.get_serializer_context(),
+            only_visible=True,
         )
         serializer = self.get_serializer(attendance)
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
+    def perform_destroy(self, instance):
+        self.require_write()
+        super().perform_destroy(instance)
+
     def perform_update(self, serializer):
+        self.require_write()
+        AttendanceService.require_visible_attending(self.request.user, serializer.validated_data.get("attending"))
         attendance = serializer.save()
         AttendanceService.extend_attending_meet_if_needed(attendance)
 
@@ -71,7 +90,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
             "group", '[{}]'
         )  # [{"selector":"gathering","desc":false,"isExpanded":false}] if grouping
         characters = request.query_params.getlist("characters[]", [])
-        group_column = json.loads(group_string)[0].get('selector')
+        group_column = Utility.known_selector(json.loads(group_string)[0].get('selector'), self.GROUP_COLUMNS)
         search_value = json.loads(self.request.query_params.get("filter", "[[null]]"))[0][-1]  # could be [[null,"contains","jack"],"or",[null,"contains","jack"]] or [[[null,"contains","jack"],"or",[null,"contains","jack"]],"and",["gathering__meet__assembly","=",5]]
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
@@ -80,6 +99,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
             if group_column:  # generating counter without the defined queryset
                 filters = Q(gathering__meet__slug__in=request.query_params.getlist("meets[]", [])).add(
                     Q(gathering__meet__assembly__division__organization=request.user.organization), Q.AND)
+                filters &= AttendanceService.visible_to_q(request.user)  # Q.add() returns its argument when that's an OR
                 if start:
                     filters.add((Q(gathering__finish__gte=start)), Q.AND)
                 if finish:
@@ -134,11 +154,7 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
                 filters = Q(
                     gathering__meet__assembly__division__organization=current_user_organization
                 ).add(Q(pk=pk), Q.AND)
-                if not current_user.can_see_all_organizational_meets_attendees():
-                    filters.add((Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
-                                 |
-                                 Q(attending__registration__registrant=current_user.attendee)), Q.AND)
-
+                filters.add(AttendanceService.visible_to_q(current_user), Q.AND)
                 return Attendance.objects.filter(filters)
 
             else:

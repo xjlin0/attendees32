@@ -26,7 +26,7 @@ def setup_objects():
     
     # We need a site_type, let's use Group for simplicity
     site_type = ContentType.objects.get_for_model(Group)
-    meet = Meet.objects.create(display_name="Test Meet", slug="test-meet", assembly=assembly, finish=datetime.now(timezone.utc) + timedelta(days=1), site_type=site_type, site_id=group.id)
+    meet = Meet.objects.create(display_name="Test Meet", slug="test-meet", assembly=assembly, infos={"allowed_groups": [group.name]}, finish=datetime.now(timezone.utc) + timedelta(days=1), site_type=site_type, site_id=group.id)
     gathering = Gathering.objects.create(display_name="Test Gathering", meet=meet, start=datetime.now(timezone.utc), finish=datetime.now(timezone.utc) + timedelta(hours=2), site_type=site_type, site_id=group.id)
     character = Character.objects.create(display_name="Test Character", assembly=assembly)
     attendee = Attendee.objects.create(first_name="John", last_name="Doe", gender=0, division=division)

@@ -10,9 +10,9 @@ from attendees.occasions.services import AttendanceService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiCoworkerOrganizationAttendancesViewSet(viewsets.ModelViewSet):
+class ApiCoworkerOrganizationAttendancesViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Attendances to be viewed or edited.
+    API endpoint that allows Attendances to be viewed.
     """
 
     serializer_class = AttendanceSerializer
@@ -30,7 +30,7 @@ class ApiCoworkerOrganizationAttendancesViewSet(viewsets.ModelViewSet):
         current_user_organization = current_user.organization
         gathering_ids = (
             None
-            if current_user.can_see_all_organizational_meets_attendees
+            if current_user.can_see_all_organizational_meets_attendees()
             else current_user.attendee.attendings.values_list(
                 "gathering__id", flat=True
             )

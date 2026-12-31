@@ -10,9 +10,9 @@ from attendees.persons.models import Utility, Attending
 from attendees.persons.serializers.attending_minimal_serializer import AttendingMinimalSerializer
 
 
-class ApiOrganizationMeetCharacterAttendingsViewSetForAttendingMeet(LoginRequiredMixin, viewsets.ModelViewSet):
+class ApiOrganizationMeetCharacterAttendingsViewSetForAttendingMeet(LoginRequiredMixin, viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     Todo 20220514: replace LoginRequiredMixin with SpyGuard and needed seeds json
     Todo 20220514: make API returns only current users attendinmeets if not admin
     """

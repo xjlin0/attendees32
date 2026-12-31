@@ -33,6 +33,11 @@ def view(mock_request):
     view.kwargs = {}
     return view
 
+@pytest.fixture(autouse=True)
+def visible_attendees():
+    with patch("attendees.persons.views.api.organization_meet_character_attendingmeets.visible_attendees") as visible:
+        yield visible
+
 @patch("attendees.persons.views.api.organization_meet_character_attendingmeets.AttendingMeet")
 @patch("attendees.persons.views.api.organization_meet_character_attendingmeets.Utility")
 def test_list_with_grouping(mock_utility, mock_am, view):
@@ -41,6 +46,7 @@ def test_list_with_grouping(mock_utility, mock_am, view):
     view.paginate_queryset = MagicMock()
     view.paginate_queryset.return_value = ["mock_item"]
     
+    mock_utility.known_selector.side_effect = lambda selector, known: selector
     mock_utility.group_count.return_value = {"data": "group_count_result"}
     
     mock_qs = MagicMock()
@@ -69,6 +75,7 @@ def test_list_without_grouping(mock_utility, view):
     view.get_serializer = MagicMock()
     view.get_serializer.return_value.data = "serialized_data"
     
+    mock_utility.known_selector.side_effect = lambda selector, known: selector
     mock_utility.transform_result.return_value = "transformed_result"
     view.get_paginated_response = MagicMock(return_value="paginated_response")
     
@@ -122,6 +129,17 @@ def test_perform_update(view):
     
     mock_serializer.save.assert_called_once()
     mock_instance.attending.attendee.save.assert_called_once_with(update_fields=['modified'])
+
+@pytest.mark.parametrize("action", ["perform_create", "perform_update"])
+@patch("attendees.persons.views.api.organization_meet_character_attendingmeets.time.sleep")
+def test_cannot_enroll_an_attendee_the_user_may_not_see(mock_sleep, action, visible_attendees, view):
+    visible_attendees.return_value.filter.return_value.exists.return_value = False
+    mock_serializer = MagicMock()
+
+    with pytest.raises(PermissionDenied):
+        getattr(view, action)(mock_serializer)
+
+    mock_serializer.save.assert_not_called()
 
 @patch("attendees.persons.views.api.organization_meet_character_attendingmeets.Attendance")
 @patch("attendees.persons.views.api.organization_meet_character_attendingmeets.Utility")

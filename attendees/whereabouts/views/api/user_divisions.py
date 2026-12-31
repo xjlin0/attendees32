@@ -11,9 +11,9 @@ from attendees.whereabouts.services import DivisionService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserDivisionViewSet(viewsets.ModelViewSet):
+class ApiUserDivisionViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Division to be viewed or edited.
+    API endpoint that allows Division to be viewed.
     """
 
     serializer_class = DivisionSerializer

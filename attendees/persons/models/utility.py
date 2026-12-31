@@ -18,6 +18,7 @@ from django.contrib.contenttypes.models import ContentType
 
 # from schedule.models.events import EventRelation
 from partial_date import PartialDate
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 
 class PgHistoryPage:
@@ -651,6 +652,26 @@ class Utility:
 
         else:
             return data
+
+    @staticmethod
+    def known_selector(selector, known):
+        """
+        A column chosen by the client to group by, whose values are sent back as they are: only one of the known ones.
+        """
+        if selector and str(selector).replace(".", "__") not in known:
+            raise ApiValidationError({"group": f"Grouping by '{selector}' is not supported."})
+        return selector
+
+    @staticmethod
+    def queryable_path(selector):
+        """
+        The lookup path of a column chosen by the client to sort, filter or search by. Relations lead from any record
+        to user accounts, and the order or number of rows would tell their password hashes, so never through these.
+        """
+        path = str(selector).replace(".", "__")
+        if {"user", "password"} & set(path.split("__")):
+            raise ApiValidationError({"selector": f"'{selector}' is not supported."})
+        return path
 
     @staticmethod
     def group_count(group_column, counters):

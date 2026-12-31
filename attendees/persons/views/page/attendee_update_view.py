@@ -22,6 +22,7 @@ class AttendeeUpdateView(RouteAndSpyGuard, UpdateView):
     model = Attendee
     fields = "__all__"
     template_name = "persons/attendee_update_view.html"
+    http_method_names = ["get", "head", "options"]  # the page saves through the API, a form posted here would skip its checks
 
     def get_object(self, queryset=None):
         # queryset = self.get_queryset() if queryset is None else queryset

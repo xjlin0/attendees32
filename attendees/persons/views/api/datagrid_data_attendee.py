@@ -29,6 +29,8 @@ from attendees.persons.services import (
     AttendingMeetService,
     MergeRefused,
 )
+from attendees.users.authorization.access import visible_attendees
+from attendees.users.models import Menu
 
 
 class AttendeeMergedAway(APIException):
@@ -57,6 +59,8 @@ class AttendeeGone(APIException):
 class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
     """
     API endpoint that allows single attendee to be viewed or edited.
+    Reads are limited to the attendees the user may see (visible_attendees), edits are authorized on the attendee of
+    the url, not on the X-Target-Attendee-Id header, which only tells which page the request is from.
     """
 
     serializer_class = AttendeeMinimalSerializer
@@ -188,14 +192,12 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         Todo 20210704 rewrite following in DRF nested serializer to avoid manual screening of is_removed
         :return:
         """
-        current_user = (
-            self.request.user
-        )  # Todo: guard this API so only admin or scheduler can call it.
+        current_user = self.request.user
         querying_attendee_id = self.kwargs.get("pk")
         querying_term = self.request.query_params.get("searchValue")
 
         if querying_attendee_id:
-            qs = Attendee.all_objects.annotate(
+            qs = visible_attendees(current_user, Attendee.all_objects).annotate(
                 organization_slug=F("division__organization__slug"),
                 attendingmeets=JSONBAgg(
                     Func(
@@ -228,60 +230,65 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
                     ),
                 ),
                 # contacts=ArrayAgg('attendings__meets__slug', distinct=True),
-            ).filter(
-                division__organization=current_user.organization,
-                pk=querying_attendee_id,
-            )
+            ).filter(pk=querying_attendee_id)
         elif querying_term:
-            qs = Attendee.objects.filter(
+            qs = visible_attendees(current_user).filter(
                 infos__icontains=querying_term,
             )
-        else:  # a bare list: the whole organization, ordered so pages are stable
-            qs = Attendee.objects.order_by("id")
-
-        return qs.filter(division__organization=current_user.organization)
+        else:  # a bare list: everyone the user may see, ordered so pages are stable
+            qs = visible_attendees(current_user).order_by("id")
+        return qs
 
     def perform_create(self, serializer):
         """
         Some post processing can be added for a new attendee just created.  Gathering_id is higher priority than meet.
         """
-        instance = serializer.save()
+        user = self.request.user
+        if not (Menu.user_can_create_attendee(user) or user.can_see_all_organizational_meets_attendees()):
+            time.sleep(2)
+            raise PermissionDenied(detail="Not allowed to create Attendee")
+
+        organization = user.organization
         raw_folk_id = self.request.META.get("HTTP_X_ADD_FOLK")
         role_id = self.request.META.get("HTTP_X_FOLK_ROLE")
         meet_id = self.request.META.get("HTTP_X_JOIN_MEET")
         character_slug = self.request.META.get("HTTP_X_JOIN_CHARACTER")
         gathering_id = self.request.META.get("HTTP_X_JOIN_GATHERING")
 
-        meet = Meet.objects.filter(pk=meet_id).first()
+        # What the headers name is looked up in the user's organization before anything is saved.
+        meet = Meet.objects.filter(pk=meet_id, assembly__division__organization=organization).first() if meet_id else None
+        role = get_object_or_404(Relation, pk=role_id) if raw_folk_id and role_id else None
+        folk = (
+            get_object_or_404(Folk, pk=raw_folk_id, division__organization=organization)
+            if role and raw_folk_id != "new"
+            else None
+        )
+        gathering = (
+            get_object_or_404(Gathering, pk=gathering_id, meet__assembly__division__organization=organization)
+            if gathering_id
+            else None
+        )
 
-        if raw_folk_id == "new" and role_id:
+        instance = serializer.save()
+
+        if role and folk is None:
             folk = Folk.objects.create(
                 category_id=0,  # family
                 division=instance.division,
                 display_name=f'{(instance.last_name + " ") if instance.last_name else ""}{instance.infos.get("names", {}).get("original", "")} family'
             )
-            folk_id = folk.id
-        else:
-            folk_id = raw_folk_id
 
-        if folk_id and role_id:
-            FolkAttendee.objects.create(
-                folk=get_object_or_404(Folk, pk=folk_id),
-                attendee=instance,
-                role=get_object_or_404(Relation, pk=role_id),
-            )
+        if folk:
+            FolkAttendee.objects.create(folk=folk, attendee=instance, role=role)
 
-        if gathering_id:  # elif is needed since using the very same function to add attendingmeet by gathering or meet
-            gathering = get_object_or_404(Gathering, pk=gathering_id)
+        if gathering:  # elif is needed since using the very same function to add attendingmeet by gathering or meet
             attendee_to_attendingmeets_cache = AttendingMeetService.flip_attendingmeet_by_existing_attending(self.request.user, [instance], gathering.meet.id, True, None)
             # AttendanceService.join_attendance([instance], gathering, attendee_to_attendingmeets_cache)
-        elif meet and meet.assembly.division.organization == self.request.user.organization:
+        elif meet:
             AttendingMeetService.flip_attendingmeet_by_existing_attending(self.request.user, [instance], meet_id, True, character_slug)
 
     def perform_update(self, serializer):
-        target_attendee = get_object_or_404(
-            Attendee, pk=self.request.META.get("HTTP_X_TARGET_ATTENDEE_ID")
-        )
+        target_attendee = serializer.instance
         tzname = (
             self.request.COOKIES.get("timezone")
             or target_attendee.division.organization.infos.get("default_time_zone")
@@ -309,11 +316,8 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
             )
 
     def perform_destroy(self, instance):
-        target_attendee = get_object_or_404(
-            Attendee, pk=self.request.META.get("HTTP_X_TARGET_ATTENDEE_ID")
-        )
         if self.request.user.privileged_to_edit(
-            target_attendee.id
+            instance.id
         ):  # intentionally forbid user delete him/herself
             AttendeeService.destroy_with_associations(instance)
         else:

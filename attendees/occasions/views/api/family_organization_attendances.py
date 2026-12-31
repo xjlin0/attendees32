@@ -11,7 +11,7 @@ from attendees.users.authorization import PeekOther
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationAttendancesViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationAttendancesViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint that allows Attendances to be viewed.   All authenticated user (and
     the users kids/care receiver)'s Attendance will be shown.
@@ -34,7 +34,7 @@ class ApiFamilyOrganizationAttendancesViewSet(viewsets.ModelViewSet):
         current_user_organization = current_user.organization
         attendee_id = self.request.query_params.get("attendee")
         attendee = PeekOther.get_attendee_or_self(current_user, attendee_id)
-        admin_checking = attendee != current_user.attendee if hasattr(current_user, 'attendee') else False
+        admin_checking = current_user.privileged() and attendee != getattr(current_user, 'attendee', None)
         if current_user_organization:
             return AttendanceService.by_family_meets_gathering_intervals(
                 admin_checking=admin_checking,

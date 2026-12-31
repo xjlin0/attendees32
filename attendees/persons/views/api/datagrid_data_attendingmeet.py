@@ -9,6 +9,7 @@ from rest_framework.viewsets import ModelViewSet
 from attendees.occasions.models import Attendance
 from attendees.persons.models import Attendee, AttendingMeet, Utility
 from attendees.persons.serializers import AttendingMeetEtcSerializer
+from attendees.users.authorization.access import visible_attendees
 from attendees.users.authorization.route_guard import SpyGuard
 
 
@@ -44,11 +45,20 @@ class ApiDatagridDataAttendingMeetViewSet(
             'meet__assembly__display_order',
         )
 
+    def _require_visible_attending(self, serializer):
+        """SpyGuard checked the attendee of the header; the attending in the data may be of somebody else."""
+        attending = serializer.validated_data.get("attending")
+        if attending and not visible_attendees(self.request.user).filter(pk=attending.attendee_id).exists():
+            time.sleep(2)
+            raise PermissionDenied(detail="Not allowed to enroll that attendee")
+
     def perform_create(self, serializer):
+        self._require_visible_attending(serializer)
         instance = serializer.save()
         instance.attending.attendee.save(update_fields=['modified'])
 
     def perform_update(self, serializer):
+        self._require_visible_attending(serializer)
         instance = serializer.save()
         instance.attending.attendee.save(update_fields=['modified'])
 

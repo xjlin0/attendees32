@@ -12,7 +12,11 @@ from attendees.occasions.models import Gathering
 from attendees.occasions.serializers import GatheringSerializer
 from attendees.occasions.services import AttendanceService, GatheringService
 from attendees.persons.models import Utility
-from attendees.users.models import Menu
+from attendees.users.authorization.access import (
+    GATHERING_WRITING_PAGES,
+    can_write_on_pages,
+    require_write_on_pages,
+)
 
 
 class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
@@ -21,6 +25,8 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = GatheringSerializer
+    #: What the gatherings grid can group by
+    GROUP_COLUMNS = ("display_name", "finish", "meet", "site_id", "site_type", "start")
 
     def list(self, request, *args, **kwargs):
         """
@@ -32,13 +38,14 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
         )  # [{"selector":"meet","desc":false,"isExpanded":false}] if grouping
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
-        group_column = json.loads(group_string)[0].get('selector')
+        group_column = Utility.known_selector(json.loads(group_string)[0].get('selector'), self.GROUP_COLUMNS)
         search_value = json.loads(self.request.query_params.get("filter", "[[null]]"))[0][-1]
 
         if page is not None:
             if group_column:
                 filters = Q(meet__slug__in=request.query_params.getlist("meets[]", [])).add(
                     Q(meet__assembly__division__organization=request.user.organization), Q.AND)
+                filters &= GatheringService.visible_to_q(request.user)  # Q.add() returns its argument when that's an OR
 
                 if search_value:
                     search_filters = Q(infos__icontains=search_value)
@@ -55,7 +62,7 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
                              ), Q.OR)
                     filters.add(search_filters, Q.AND)
 
-                counters = Gathering.objects.filter(filters).values(group_column).order_by(group_column).annotate(count=Count(group_column))
+                counters = Gathering.objects.filter(filters).values(group_column).order_by(group_column).annotate(count=Count('pk', distinct=True))
                 return Response(Utility.group_count(group_column, counters))
 
             serializer = self.get_serializer(page, many=True)
@@ -87,12 +94,8 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
                     meet__assembly__division__organization=current_user_organization
                 ).add(Q(pk=pk), Q.AND)
 
-                if not current_user.can_see_all_organizational_meets_attendees():
-                    extra_filters.add((Q(attendings__attendee__in=current_user.attendee.scheduling_attendees())
-                                       |
-                                       Q(attendings__registration__registrant=current_user.attendee)), Q.AND)
-
-                return Gathering.objects.filter(extra_filters)
+                extra_filters.add(GatheringService.visible_to_q(current_user), Q.AND)
+                return Gathering.objects.filter(extra_filters).distinct()
 
             else:
                 if group_string:
@@ -119,18 +122,26 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
                 detail="Have you registered any events of the organization?"
             )
 
+    def require_write(self):
+        require_write_on_pages(
+            self.request.user, GATHERING_WRITING_PAGES, "You do not have permission to change gatherings."
+        )
+
+    def perform_create(self, serializer):
+        self.require_write()
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self.require_write()
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self.require_write()
+        super().perform_destroy(instance)
+
     @action(detail=True, methods=["post"])
     def generate_attendances(self, request, pk=None):
-        can_write = (
-            request.user.is_superuser
-            or Menu.objects.filter(
-                auth_groups__in=request.user.groups.all(),
-                url_name="gatherings_list_view",
-                menuauthgroup__write=True,
-                is_removed=False,
-            ).exists()
-        )
-        if not can_write:
+        if not can_write_on_pages(request.user, GATHERING_WRITING_PAGES):
             return Response(
                 {"detail": "You do not have permission to generate attendances for gatherings."},
                 status=status.HTTP_403_FORBIDDEN,

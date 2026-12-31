@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.contenttypes.fields import GenericRelation
@@ -18,18 +19,34 @@ from attendees.whereabouts.models import Organization
 
 def allow_coworker(private_file):
     """
-    Current bug: it gives across organizational access, but private_file.parent_object is None without
-    PrivateStorageDetailView https://github.com/edoburu/django-private-storage#retrieving-files-by-object-id
+    Photos and attachments are for those who may see everyone in the organization of the record holding the file.
+    private_file.parent_object is None without PrivateStorageDetailView, so the record is looked up by the file name.
     Todo 20230121: give scheduler/families access too
     """
     request = private_file.request
     current_user = request.user
 
-    if current_user.is_authenticated:
-        return current_user.is_superuser or current_user.belongs_to_groups_of(
-                        current_user.organization.infos["groups_see_all_meets_attendees"]
-                    )  # and current_user.attendee.under_same_org_with(other_attendee_id)
-    return False
+    if not current_user.is_authenticated:
+        return False
+    if current_user.is_superuser:
+        return True
+    return bool(
+        current_user.can_see_all_organizational_meets_attendees()
+        and private_file_is_of(current_user.organization, private_file.relative_name)
+    )
+
+
+def private_file_is_of(organization, relative_name):
+    """Whether a record of the organization, removed ones included, holds the private file."""
+    holders = (
+        ("persons.Attendee", "photo", "division__organization"),
+        ("persons.FolkAttendee", "file", "folk__division__organization"),
+        ("occasions.Attendance", "file", "gathering__meet__assembly__division__organization"),
+    )
+    return any(
+        apps.get_model(model)._base_manager.filter(**{field: relative_name, path: organization}).exists()
+        for model, field, path in holders
+    )
 
 
 class User(AbstractUser):

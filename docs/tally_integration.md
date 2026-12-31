@@ -36,7 +36,14 @@ to the token only when the group's name is in that meet's allowed groups.
 `--readable-meet <slug>` grants that on an existing meet of the organization
 (repeat it for several); a slug that does not exist stops the run before
 anything is made. The same grant can be made later from the meet's own
-settings, like for any other group.
+settings, like for any other group. The history endpoints, the roster and the
+attendance statistics all enforce it: the meets not granted return nothing,
+even to a client that knows their slug.
+
+The token reads history but cannot change it. Creating, editing or deleting
+attendances and gatherings takes write access to one of their pages in the
+menu settings (`attendances_list_view`, `gatherings_list_view`...), which the
+setup does not give the group, and the endpoints of meets only read.
 
 The command never moves anything between organizations; it errors instead.
 Its final output is exactly the values Tally's configuration wants
@@ -78,4 +85,5 @@ All under token auth (`Authorization: Token …`), all JSON:
   returns the caller's whole organization, ordered by id and paginated —
   which is the sweep Tally's roster read is built on.
 
-Covered by `attendees/persons/tests/test_tally_integration.py`.
+Covered by `attendees/persons/tests/test_tally_integration.py` and, for what
+the token cannot reach, `attendees/tests/e2e/test_authorization_boundaries.py`.

@@ -11,9 +11,9 @@ from attendees.users.authorization import PeekOther
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationAttendingsViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationAttendingsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Attending to be viewed or edited.
+    API endpoint that allows Attending to be viewed.
     """
 
     serializer_class = AttendingSerializer

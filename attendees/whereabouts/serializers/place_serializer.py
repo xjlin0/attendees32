@@ -6,6 +6,7 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from attendees.persons.models import Attendee, FolkAttendee, Utility
+from attendees.utils.organization_scoped import OrganizationScopedSubjectMixin
 from attendees.whereabouts.models import Place
 from attendees.whereabouts.serializers import AddressSerializer
 
@@ -97,10 +98,12 @@ class PlaceListSerializer(serializers.ListSerializer):
         return super().to_representation(items)
 
 
-class PlaceSerializer(serializers.ModelSerializer):
+class PlaceSerializer(OrganizationScopedSubjectMixin, serializers.ModelSerializer):
     """
     Generic relation: https://www.django-rest-framework.org/api-guide/relations/#generic-relationships
     """
+
+    organization_scopes = {"organization": "pk"}
 
     street = serializers.CharField(read_only=True)
     address = AddressSerializer(required=False)
@@ -179,6 +182,15 @@ class PlaceSerializer(serializers.ModelSerializer):
 
         return ""
 
+    def _usable_addresses(self):
+        """Addresses the requester may link to or edit: not those only other organizations' places are at."""
+        limited, organization = self.scoping_organization()
+        if not limited:
+            return Address.objects.all()
+        own = Place.objects.filter(organization=organization, address__isnull=False).values("address_id")
+        others = Place.objects.exclude(organization=organization).filter(address__isnull=False).values("address_id")
+        return Address.objects.filter(Q(pk__in=own) | ~Q(pk__in=others))
+
     def _handle_address_update_or_fork(self, place_data, validated_data, instance=None, is_update=False):
         address_data = place_data.get("address")
         if not address_data:
@@ -229,10 +241,8 @@ class PlaceSerializer(serializers.ModelSerializer):
 
         # 3. If address_id is provided, decide Mutate vs Fork
         if address_id:
-            try:
-                old_address = Address.objects.get(id=address_id)
-            except Address.DoesNotExist:
-                old_address = None
+            old_address = self._usable_addresses().filter(id=address_id).first()
+
 
             if old_address:
                 # Compare fields to see if anything actually changed
@@ -308,7 +318,7 @@ class PlaceSerializer(serializers.ModelSerializer):
             organization = attrs.get("organization") or (self.instance.organization if self.instance else None)
             content_type = attrs.get("content_type") or (self.instance.content_type if self.instance else None)
             object_id = attrs.get("object_id") or (self.instance.object_id if self.instance else None)
-            existing_address = Address.objects.filter(pk=address_data.get("id")).first()
+            existing_address = self._usable_addresses().filter(pk=address_data.get("id")).first()
             if existing_address is not None:
                 check_fields = ("street_number", "route", "extra", "raw", "formatted")
                 unchanged = all(
@@ -332,6 +342,7 @@ class PlaceSerializer(serializers.ModelSerializer):
         """
         place_data = self._kwargs.get("data", {})
         place_id = place_data.get("id")
+        self.refuse_taken_id(Place, place_id)
         address_data = place_data.get("address")
 
         if address_data:

@@ -2,15 +2,15 @@ import time
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.whereabouts.models import Campus
 from attendees.whereabouts.serializers import CampusSerializer
 
 
-class ApiOrganizationalCampusViewSet(LoginRequiredMixin, ModelViewSet):
+class ApiOrganizationalCampusViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
     """
-    API endpoint that allows Campus to be viewed or edited.
+    API endpoint that allows Campus to be viewed.
     """
 
     serializer_class = CampusSerializer

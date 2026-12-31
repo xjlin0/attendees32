@@ -9,11 +9,12 @@ from schedule.models import EventRelation
 from attendees.occasions.models import Meet
 from attendees.occasions.serializers.meet import MeetSerializer
 from attendees.persons.models import Utility
+from attendees.users.authorization.access import readable_meets_q
 
 
-class OrganizationMeetsViewSet(viewsets.ModelViewSet):
+class OrganizationMeetsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows all/grouped Meet in current user's organization filtered by date to be viewed or edited.
+    API endpoint that allows all/grouped Meet in current user's organization filtered by date to be viewed.
     ps. Generally speaking meets canNOT be filtered by start/finish unless specified sinces user may want to see future/past ones.
     Todo 20210711 only coworkers/organizers can see all Meets, general users should only see what they attended
     Todo 20210815 if limiting by meet's shown_audience, non-coworker assigned to non-public meets won't show
@@ -49,7 +50,7 @@ class OrganizationMeetsViewSet(viewsets.ModelViewSet):
             assemblies = self.request.query_params.getlist("assemblies[]")
             extra_filter = Q(assembly__division__organization=current_user_organization)
 
-            extra_filter.add(Q(infos__allowed_groups__regex=fr"({'|'.join([name for name in user_groups])})"), Q.AND)
+            extra_filter.add(readable_meets_q(self.request.user), Q.AND)
 
             if model:
                 extra_filter.add(Q(infos__allowed_models__regex=fr'({model})'), Q.AND)
@@ -58,7 +59,7 @@ class OrganizationMeetsViewSet(viewsets.ModelViewSet):
                 extra_filter.add(Q(assembly__in=assemblies), Q.AND)
 
             if search_value and search_operation == 'contains':  # only contains supported now
-                terms = {f'{search_expression}__icontains': search_value}
+                terms = {f'{Utility.queryable_path(search_expression)}__icontains': search_value}
                 extra_filter.add(Q(**terms), Q.AND)
 
             if start:

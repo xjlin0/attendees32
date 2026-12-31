@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from attendees.persons.models import Folk, FolkAttendee
 from attendees.persons.serializers import FolkSerializer
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
 class FolkField(serializers.PrimaryKeyRelatedField):
@@ -26,7 +27,12 @@ class FolkField(serializers.PrimaryKeyRelatedField):
         return serializer.to_representation(value)
 
 
-class FolkAttendeeSerializer(serializers.ModelSerializer):
+class FolkAttendeeSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {
+        "folk": "division__organization",
+        "attendee": "division__organization",
+    }
+
     folk = FolkField(queryset=Folk.objects.all())
     file_path = serializers.SerializerMethodField(required=False, read_only=True)
 

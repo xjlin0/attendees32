@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from attendees.occasions.models import Assembly, Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Folk, FolkAttendee, Relation
 from attendees.persons.services import FastOnboardService
-from attendees.users.models import User
+from attendees.users.models import Menu, MenuAuthGroup, User
 from attendees.whereabouts.models import Division, Organization
 
 
@@ -38,6 +38,13 @@ class TestFastOnboardAttendee:
             organization=self.org,
         )
         self.user.groups.add(self.coworker_group)
+        MenuAuthGroup.objects.create(
+            menu=Menu.objects.create(
+                organization=self.org, url_name="rosters_list_view", display_name="Rosters", html_type="a"
+            ),
+            auth_group=self.coworker_group,
+            write=True,
+        )
         self.client.force_login(self.user)
 
         self.kid_division = Division.objects.create(

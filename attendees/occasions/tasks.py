@@ -33,18 +33,33 @@ def mail_result(mail_variables):
     return f'{emails_triggered} email(s) triggered.'
 
 
+def scheduled_meet(meet_info):
+    """
+    The meet a periodic task names. With "organization_slug" in the arguments, which every task should have, the meet
+    has to be of that organization, so a mistaken or foreign meet_slug changes and mails nothing.
+    """
+    filters = {"slug": meet_info["meet_slug"]}
+    organization_slug = meet_info.get("organization_slug")
+    if organization_slug:
+        filters["assembly__division__organization__slug"] = organization_slug
+    else:
+        logger.warning(f"Periodic task for meet '{meet_info['meet_slug']}' has no organization_slug, please add it.")
+    return Meet.objects.filter(**filters).first()
+
+
 @celery_app.task()
 @pghistory.context(modifier='batch create gatherings')
 def batch_create_gatherings(meet_infos):
     """
     A Celery task to periodically generate gatherings taking arguments from model of "periodic task"
-    :param meet_infos: a list of meet infos including meet_name, meet_slug, month_adding & recipients' emails, example:
+    :param meet_infos: a list of meet infos including meet_name, organization_slug, meet_slug, month_adding & recipients' emails, example:
 
                     {
                         "meet_infos": [
                           {
                             "desc": "Valid JSON with single key 'meet_infos' is required",
                             "meet_name": "The Rock",
+                            "organization_slug": "d7c8Fd_cfcc_hayward",
                             "meet_slug": "d7c8Fd_cfcch_junior_regular_the_rock",
                             "months_adding": 1,
                             "recipients": ["to@email.com"]
@@ -81,15 +96,14 @@ def batch_create_gatherings(meet_infos):
     }
 
     for meet_info in meet_infos:
-        meet = Meet.objects.filter(slug=meet_info["meet_slug"]).first()
+        meet = scheduled_meet(meet_info)
         results["meet_name"] = meet_info["meet_name"]
         if not meet:
-            results["explain"] = f"Meet with slug '{meet_info['meet_slug']}' cannot be found or invalid."
-            if meet_info["recipients"] and type(meet_info["recipients"]) is list:
-                for recipient in meet_info["recipients"]:
-                    results["recipient"] = recipient
-                    results["email_status"][recipient] = mail_result(results)
-                    results["email_logs"][recipient] = message_template.templates["email_log"].format(**results)
+            results["explain"] = (
+                f"Meet with slug '{meet_info['meet_slug']}' cannot be found or invalid"
+                f"{' in organization ' + repr(meet_info['organization_slug']) if meet_info.get('organization_slug') else ''}."
+            )
+            logger.warning(results["explain"])  # no organization, so no template to mail recipients with
             return results
 
         results["meet_name"] = meet.display_name
@@ -163,13 +177,14 @@ def batch_create_gatherings(meet_infos):
 def batch_create_attendances(meet_infos):
     """
     A Celery task to periodically generate attendances taking arguments from model of "periodic task"
-    :param meet_infos: a list of meet infos including meet_name, meet_slug, month_adding & recipients' emails, example:
+    :param meet_infos: a list of meet infos including meet_name, organization_slug, meet_slug, month_adding & recipients' emails, example:
 
                     {
                         "meet_infos": [
                           {
                             "desc": "Valid JSON with single key 'meet_infos' is required",
                             "meet_name": "The Rock",
+                            "organization_slug": "d7c8Fd_cfcc_hayward",
                             "meet_slug": "d7c8Fd_cfcch_junior_regular_the_rock",
                             "months_adding": 1,
                             "recipients": ["to@email.com"]
@@ -207,15 +222,14 @@ def batch_create_attendances(meet_infos):
     }
 
     for meet_info in meet_infos:
-        meet = Meet.objects.filter(slug=meet_info["meet_slug"]).first()
+        meet = scheduled_meet(meet_info)
         results["meet_name"] = meet_info["meet_name"]
         if not meet:
-            results["explain"] = f"Meet with slug '{meet_info['meet_slug']}' cannot be found or invalid."
-            if meet_info["recipients"] and type(meet_info["recipients"]) is list:
-                for recipient in meet_info["recipients"]:
-                    results["recipient"] = recipient
-                    results["email_status"][recipient] = mail_result(results)
-                    results["email_logs"][recipient] = message_template.templates["email_log"].format(**results)
+            results["explain"] = (
+                f"Meet with slug '{meet_info['meet_slug']}' cannot be found or invalid"
+                f"{' in organization ' + repr(meet_info['organization_slug']) if meet_info.get('organization_slug') else ''}."
+            )
+            logger.warning(results["explain"])  # no organization, so no template to mail recipients with
             return results
 
         results["meet_name"] = meet.display_name

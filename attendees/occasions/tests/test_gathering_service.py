@@ -54,7 +54,7 @@ class TestGatheringService:
             slug="test-meet",
             site_type=self.site_type,
             site_id=str(self.campus.id),
-            infos={"default_time_zone": "America/Los_Angeles"}
+            infos={"default_time_zone": "America/Los_Angeles", "allowed_groups": [self.group.name]}
         )
 
         self.gathering = Gathering.objects.create(
@@ -95,7 +95,7 @@ class TestGatheringService:
 
     def test_by_assembly_meets(self):
         qs = GatheringService.by_assembly_meets(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug]
         )
         assert qs.count() == 1

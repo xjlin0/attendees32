@@ -62,6 +62,11 @@ class RosterService:
     }
 
     @staticmethod
+    def organization_meets(organization, meet_slugs):
+        """The meets of the slugs which are of the organization, slugs of others select nothing."""
+        return Meet.objects.filter(slug__in=meet_slugs, assembly__division__organization=organization)
+
+    @staticmethod
     def get_roster_data(
         organization,
         meet_slugs,
@@ -121,7 +126,7 @@ class RosterService:
 
         # 2. Query Attendees (Rows) with Database Aggregation
         attendingmeet_filter = (
-            Q(attendings__attendingmeet__meet__slug__in=meet_slugs) &
+            Q(attendings__attendingmeet__meet__in=RosterService.organization_meets(organization, meet_slugs)) &
             Q(attendings__attendingmeet__is_removed=False) &
             Q(attendings__is_removed=False) &
             (Q(attendings__attendingmeet__finish__isnull=True) | Q(attendings__attendingmeet__finish__gte=start)) &
@@ -130,6 +135,7 @@ class RosterService:
 
         attendees_qs = Attendee.objects.filter(
             attendingmeet_filter,
+            division__organization=organization,
             is_removed=False
         )
 
@@ -277,7 +283,10 @@ class RosterService:
         attendees_page = attendees_qs[skip: skip + take]
 
         # 3. If kid meet, resolve siblings (display_order >= 10) in 2 O(N) passes using dictionary
-        meets = list(Meet.objects.filter(slug__in=meet_slugs, is_removed=False).select_related("assembly__division"))
+        meets = list(
+            RosterService.organization_meets(organization, meet_slugs)
+            .filter(is_removed=False).select_related("assembly__division")
+        )
         kid_meet_major_chars = {}
         for m in meets:
             m_is_kid = bool(
@@ -344,7 +353,7 @@ class RosterService:
                     enrolled_sibling_ids = set(
                         AttendingMeet.objects.filter(
                             attending__attendee_id__in=sibling_att_ids,
-                            meet__slug__in=meet_slugs,
+                            meet__in=meets,
                             is_removed=False,
                             attending__is_removed=False,
                         )
@@ -725,7 +734,7 @@ class RosterService:
         :return: List of dicts containing group value and 'count' for each group item.
         """
         attendingmeet_filter = (
-            Q(attendings__attendingmeet__meet__slug__in=meet_slugs) &
+            Q(attendings__attendingmeet__meet__in=RosterService.organization_meets(organization, meet_slugs)) &
             Q(attendings__attendingmeet__is_removed=False) &
             Q(attendings__is_removed=False) &
             (Q(attendings__attendingmeet__finish__isnull=True) | Q(attendings__attendingmeet__finish__gte=start)) &
@@ -734,6 +743,7 @@ class RosterService:
 
         attendees_qs = Attendee.objects.filter(
             attendingmeet_filter,
+            division__organization=organization,
             is_removed=False
         )
 

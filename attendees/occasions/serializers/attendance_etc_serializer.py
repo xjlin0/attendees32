@@ -2,9 +2,17 @@ from rest_framework import serializers
 
 from attendees.occasions.models import Attendance
 from attendees.persons.models import Utility
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
-class AttendanceEtcSerializer(serializers.ModelSerializer):
+class AttendanceEtcSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {
+        "gathering": "meet__assembly__division__organization",
+        "attending": "attendee__division__organization",
+        "character": "assembly__division__organization",
+        "team": "meet__assembly__division__organization",
+    }
+
     gathering__meet__assembly = serializers.IntegerField(read_only=True, source='assembly')
     gathering__meet = serializers.IntegerField(read_only=True, source='meet')
     gathering__display_name = serializers.CharField(read_only=True, source='gathering_name')
@@ -36,14 +44,10 @@ class AttendanceEtcSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         """
-        Create or update `AttendingMeet` instance, given the validated data.
+        Create `Attendance` instance, given the validated data.
         """
-        attendance_id = self._kwargs["data"].get("id")
-        obj, created = Attendance.objects.update_or_create(
-            id=attendance_id,
-            defaults=validated_data,
-        )
-        return obj
+        self.refuse_taken_id(Attendance, self._kwargs["data"].get("id"))
+        return Attendance.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
         """

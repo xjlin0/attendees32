@@ -1,9 +1,17 @@
 from rest_framework import serializers
 
 from attendees.persons.models import AttendingMeet
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
-class AttendingMeetEtcSerializer(serializers.ModelSerializer):
+class AttendingMeetEtcSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {
+        "meet": "assembly__division__organization",
+        "attending": "attendee__division__organization",
+        "character": "assembly__division__organization",
+        "team": "meet__assembly__division__organization",
+    }
+
     meet__assembly = serializers.IntegerField(read_only=True, source='assembly')  # field name conversion for UI to group directly later
     meet__assembly__display_order = serializers.IntegerField(read_only=True)
     registrant_attendee_id = serializers.CharField(read_only=True)
@@ -45,14 +53,10 @@ class AttendingMeetEtcSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         """
-        Create or update `AttendingMeet` instance, given the validated data.
+        Create `AttendingMeet` instance, given the validated data.
         """
-        attendingmeet_id = self._kwargs["data"].get("id")
-        obj, created = AttendingMeet.objects.update_or_create(
-            id=attendingmeet_id,
-            defaults=validated_data,
-        )
-        return obj
+        self.refuse_taken_id(AttendingMeet, self._kwargs["data"].get("id"))
+        return AttendingMeet.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
         """

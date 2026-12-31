@@ -11,10 +11,11 @@ from schedule.periods import Period
 from urllib import parse
 
 from attendees.occasions.serializers import OccurrenceSerializer
+from attendees.users.authorization.access import organization_calendars_q
 
 
 @method_decorator([login_required], name="dispatch")
-class OccurrencesCalendarsViewSet(viewsets.ModelViewSet):
+class OccurrencesCalendarsViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint that may expose all calendars in current users organization filtered by users roles.
     Todo 20220924 make this API public and use domain name/Site as organization indicator
@@ -40,8 +41,7 @@ class OccurrencesCalendarsViewSet(viewsets.ModelViewSet):
                 or settings.CLIENT_DEFAULT_TIME_ZONE
             )
             user_time_zone = pytz.timezone(parse.unquote(tzname))
-            organization_acronym = user_organization.infos.get('acronym').strip()
-            filters = Q(slug__istartswith=organization_acronym)
+            filters = organization_calendars_q(user_organization, self.request.user)
             if calendar_id:
                 filters.add(Q(pk=calendar_id), Q.AND)
             else:  # UI need all location calendars but not organization calendar which duplicates every events

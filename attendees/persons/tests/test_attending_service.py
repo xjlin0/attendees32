@@ -126,7 +126,7 @@ class TestAttendingService:
 
     def test_by_assembly_meet_characters(self):
         qs = AttendingService.by_assembly_meet_characters(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug],
             character_slugs=[self.character.slug]
         )

@@ -96,7 +96,7 @@ def _create_occasion_fixtures():
 
 
 class TestAttendanceSerializerUniqueness:
-    def test_duplicate_attendance_returns_validation_error_and_http_400(self):
+    def test_duplicate_attendance_returns_validation_error(self):
         fx = _create_occasion_fixtures()
         existing = Attendance.objects.create(
             gathering=fx["gathering"],
@@ -125,7 +125,7 @@ class TestAttendanceSerializerUniqueness:
         update_ser = AttendanceSerializer(instance=existing, data=payload, partial=True)
         assert update_ser.is_valid(), update_ser.errors
 
-        # API POST returns HTTP 400 (not 500 IntegrityError)
+        # The endpoint of this serializer only reads
         user = User.objects.create_superuser(
             username="uniq_admin",
             email="uniq_admin@example.com",
@@ -139,7 +139,7 @@ class TestAttendanceSerializerUniqueness:
             payload,
             format="json",
         )
-        assert response.status_code == 400
+        assert response.status_code == 405
 
         # Soft-deleting existing record allows creating a new active record
         existing.delete()

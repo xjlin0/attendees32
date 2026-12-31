@@ -10,9 +10,9 @@ from attendees.occasions.services import TeamService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiOrganizationMeetTeamViewSet(viewsets.ModelViewSet):
+class ApiOrganizationMeetTeamViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     """
 
     serializer_class = TeamSerializer

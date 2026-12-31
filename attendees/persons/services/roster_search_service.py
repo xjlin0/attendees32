@@ -13,6 +13,21 @@ from attendees.persons.models import Attendee, Attending, AttendingMeet, FolkAtt
 
 class RosterSearchService:
     @staticmethod
+    def current_members_q(prefix=""):
+        """FolkAttendees in force: neither removed nor finished, of folks not removed."""
+        return Q(**{
+            f"{prefix}is_removed": False,
+            f"{prefix}folk__is_removed": False,
+        }) & (Q(**{f"{prefix}finish__isnull": True}) | Q(**{f"{prefix}finish__gte": datetime.now(timezone.utc)}))
+
+    @staticmethod
+    def attendees_in_folks_q(folk_ids):
+        """Attendees who currently are in one of the folks."""
+        return Q(pk__in=FolkAttendee.objects.filter(
+            RosterSearchService.current_members_q(), folk__in=folk_ids
+        ).values("attendee_id"))
+
+    @staticmethod
     def search_for_roster(current_user, meet_slug, query):
         """
         Omni search for attendees to be added or checked into a roster.
@@ -66,13 +81,15 @@ class RosterSearchService:
             if not hasattr(current_user, "attendee") or not current_user.attendee:
                 return []
             user_folk_ids = list(
-                current_user.attendee.folks.filter(is_removed=False).values_list("id", flat=True)
+                FolkAttendee.objects.filter(
+                    RosterSearchService.current_members_q(), attendee=current_user.attendee
+                ).values_list("folk_id", flat=True)
             )
             base_qs = Attendee.objects.filter(
-                folks__in=user_folk_ids,
+                RosterSearchService.attendees_in_folks_q(user_folk_ids),
                 division__organization=current_user.organization,
                 is_removed=False,
-            ).distinct()
+            )
 
         # Annotate contacts as string for regex matching on JSON values
         base_qs = base_qs.annotate(contacts_str=Cast("infos__contacts", CharField()))
@@ -160,9 +177,8 @@ class RosterSearchService:
         if is_kid_meet and direct_attendees:
             direct_ids = [a.id for a in direct_attendees]
             fa_qs = FolkAttendee.objects.filter(
+                RosterSearchService.current_members_q(),
                 attendee_id__in=direct_ids,
-                is_removed=False,
-                folk__is_removed=False,
             ).values("folk_id", "attendee_id")
 
             folk_to_direct_attendees = {}
@@ -171,9 +187,8 @@ class RosterSearchService:
 
             if folk_to_direct_attendees:
                 related_fa_qs = FolkAttendee.objects.filter(
+                    RosterSearchService.current_members_q(),
                     folk_id__in=folk_to_direct_attendees.keys(),
-                    is_removed=False,
-                    folk__is_removed=False,
                 ).exclude(
                     attendee_id__in=direct_ids
                 ).values("attendee_id", "folk_id")
@@ -189,7 +204,9 @@ class RosterSearchService:
                         is_removed=False,
                     )
                     if not can_see_all and user_folk_ids:
-                        rel_attendees_qs = rel_attendees_qs.filter(folks__in=user_folk_ids).distinct()
+                        rel_attendees_qs = rel_attendees_qs.filter(
+                            RosterSearchService.attendees_in_folks_q(user_folk_ids)
+                        )
 
                     direct_attendee_lookup = {a.id: a for a in direct_attendees}
                     for rel_attendee in rel_attendees_qs[:25]:
@@ -241,9 +258,8 @@ class RosterSearchService:
         # Batch query FolkAttendee for all candidates to build folks array
         all_fas = (
             FolkAttendee.objects.filter(
+                RosterSearchService.current_members_q(),
                 attendee_id__in=all_candidate_ids,
-                is_removed=False,
-                folk__is_removed=False,
             )
             .select_related("folk", "folk__category", "role")
             .order_by("display_order", "id")
@@ -322,10 +338,10 @@ class RosterSearchService:
                     fam_folk_ids = [fa.folk_id for fa in family_fas if fa.folk.category_id == Attendee.FAMILY_CATEGORY]
                     if fam_folk_ids:
                         fam_members = Attendee.objects.filter(
-                            folks__in=fam_folk_ids,
+                            RosterSearchService.attendees_in_folks_q(fam_folk_ids),
                             division__organization=current_user.organization,
                             is_removed=False,
-                        ).exclude(id=attendee.id).distinct()
+                        ).exclude(id=attendee.id)
                         adult_guardians = [m.display_label for m in fam_members if (m.age() is None or m.age() >= 18)]
                         guardians = ", ".join(adult_guardians) if adult_guardians else None
             else:

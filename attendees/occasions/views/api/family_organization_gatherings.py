@@ -10,9 +10,9 @@ from attendees.occasions.services import GatheringService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationGatheringsViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationGatheringsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     """
 
     serializer_class = GatheringSerializer

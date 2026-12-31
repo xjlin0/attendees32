@@ -10,7 +10,7 @@ from attendees.occasions.services import CharacterService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationCharactersViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint that allows Character to be viewed.  All characters in the
     authenticated user (and kids/care receiver)'s attending meets will be shown.

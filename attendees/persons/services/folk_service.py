@@ -183,6 +183,7 @@ class FolkService:
                 attendings__attendingmeet__meet=meet,
                 attendings__attendingmeet__finish__gte=Utility.now_with_timezone(),
                 folks=OuterRef('pk'),
+                division__organization=user_organization,
                 deathday=None,
                 is_removed=False,
             ).order_by('folkattendee__display_order')
@@ -204,6 +205,7 @@ class FolkService:
                 is_removed=False,
                 attendees__in=Attendee.objects.filter(
                     division__slug__in=division_slugs,
+                    division__organization=user_organization,
                     attendings__in=meets_attendings,
                     deathday=None,
                     is_removed=False,
@@ -213,6 +215,7 @@ class FolkService:
             folk_attendees = FolkAttendee.objects.filter(
                 is_removed=False,
                 attendee__division__slug__in=division_slugs,
+                attendee__division__organization=user_organization,
                 attendee__deathday__isnull=True,
                 attendee__attendings__in=meets_attendings,
                 attendee__is_removed=False,
@@ -313,6 +316,7 @@ class FolkService:
                 attendings__attendingmeet__meet=meet,
                 attendings__attendingmeet__finish__gte=Utility.now_with_timezone(),
                 folks=OuterRef('pk'),
+                division__organization=user_organization,
                 is_removed=False,
                 deathday=None,
             ).order_by('folkattendee__display_order')
@@ -338,6 +342,7 @@ class FolkService:
                 is_removed=False,
                 attendees__in=Attendee.objects.filter(
                     division__slug__in=division_slugs,
+                    division__organization=user_organization,
                     attendings__in=meets_attendings,
                     deathday=None,
                     is_removed=False,
@@ -347,6 +352,7 @@ class FolkService:
             folk_attendees = FolkAttendee.objects.filter(
                 is_removed=False,
                 attendee__division__slug__in=division_slugs,
+                attendee__division__organization=user_organization,
                 attendee__deathday__isnull=True,
                 attendee__attendings__in=meets_attendings,
                 attendee__is_removed=False,

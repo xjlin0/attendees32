@@ -32,10 +32,10 @@ from attendees.whereabouts.services import PlaceService
 
 class AttendeeService:
     @staticmethod
-    def by_assembly_meets(assembly_slug, meet_slugs):
+    def by_assembly_meets(assembly, meet_slugs):
         return Attendee.objects.filter(
             attendings__meets__slug__in=meet_slugs,
-            attendings__meets__assembly__slug=assembly_slug,
+            attendings__meets__assembly=assembly,
         ).order_by("last_name", "last_name2", "first_name", "first_name2")
 
     @staticmethod
@@ -52,7 +52,7 @@ class AttendeeService:
 
         if user_attendee:
             user_checking_id = checking_attendee_id or user_attendee.id
-            if current_user.privileged:
+            if current_user.privileged():
                 return (
                     Attendee.objects.filter(
                         Q(id=user_checking_id)
@@ -114,11 +114,8 @@ class AttendeeService:
         """
 
         if current_user and target_attendee:
-            qs = (
-                Attendee.objects
-                if current_user.privileged
-                else target_attendee.related_ones
-            )
+            sees_everyone = current_user.can_see_all_organizational_meets_attendees()
+            qs = Attendee.objects if sees_everyone else target_attendee.related_ones
             if querying_attendee_id:
                 return qs.filter(
                     pk=querying_attendee_id,
@@ -126,16 +123,14 @@ class AttendeeService:
                     is_removed=False,
                 )
             else:
-                if current_user.privileged:
+                if sees_everyone:
                     init_query = Q(
                         division__organization=current_user.organization
                     ).add(  # preventing browser hacks since
                         Q(is_removed=False), Q.AND
                     )
-                    final_query = init_query.add(
-                        AttendeeService.filter_parser(filters_list, None, current_user),
-                        Q.AND,
-                    )
+                    # not init_query.add(): it returns its argument when that's an OR, without the organization
+                    final_query = init_query & AttendeeService.filter_parser(filters_list, None, current_user)
                     return qs.filter(final_query).order_by(
                         Case(
                             When(
@@ -148,7 +143,7 @@ class AttendeeService:
                         )
                     )  # https://stackoverflow.com/a/52047221/4257237
                 else:
-                    return qs
+                    return qs.filter(division__organization=current_user.organization, is_removed=False)
         else:
             return []
 
@@ -186,9 +181,8 @@ class AttendeeService:
             **init_query_q
         )  # Todo: need filter on attending_meet finish_date
 
-        final_query = init_query.add(
-            AttendeeService.filter_parser(filters_list, meets, current_user), Q.AND
-        )
+        # not init_query.add(): it returns its argument when that's an OR, without the organization
+        final_query = init_query & AttendeeService.filter_parser(filters_list, meets, current_user)
         qs = (
             Attendee.objects
             if current_user.can_see_all_organizational_meets_attendees()
@@ -280,7 +274,7 @@ class AttendeeService:
             []
         )  # sort attendingmeets is [{"selector":"<<dataField value in DataGrid>>","desc":false}]
         for orderby_dict in json.loads(orderby_string):
-            field = orderby_dict.get("selector", "id").replace(".", "__")
+            field = Utility.queryable_path(orderby_dict.get("selector", "id"))
             if field in meet_sorters:
                 sorter = OrderBy(
                     meet_sorters[field], descending=orderby_dict.get("desc", False)
@@ -418,7 +412,7 @@ class AttendeeService:
         if query_field in meet_slugs:
             return "attendings__meets__display_name"
 
-        return field_converter.get(query_field, query_field).replace(".", "__")
+        return Utility.queryable_path(field_converter.get(query_field, query_field))
 
     @staticmethod
     def add_past(attendee, past_category_id, user_time_zone):

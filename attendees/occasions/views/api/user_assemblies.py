@@ -12,9 +12,9 @@ from attendees.occasions.serializers.assembly_serializer import AssemblySerializ
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Division to be viewed or edited.
+    API endpoint that allows Division to be viewed.
     """
 
     serializer_class = AssemblySerializer

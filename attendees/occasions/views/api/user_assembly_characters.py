@@ -12,9 +12,9 @@ from attendees.persons.models import Attendee
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyCharactersViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Character to be viewed or edited.
+    API endpoint that allows Character to be viewed.
     """
 
     serializer_class = CharacterSerializer

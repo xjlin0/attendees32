@@ -7,22 +7,25 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from attendees.occasions.serializers import TeamSerializer
 from attendees.occasions.services import TeamService
+from attendees.users.authorization.access import assembly_of_division
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiAssemblyMeetTeamsViewSet(viewsets.ModelViewSet):
+class ApiAssemblyMeetTeamsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     """
 
     serializer_class = TeamSerializer
 
     def get_queryset(self):
-        if self.request.user.belongs_to_divisions_of([self.kwargs["division_slug"]]):
-            # Todo: probably need to check if the assembly belongs to the division?
+        assembly = assembly_of_division(
+            self.request.user, self.kwargs["division_slug"], self.kwargs["assembly_slug"]
+        )
+        if assembly:
             return TeamService.by_assembly_meets(
                 meet_slugs=self.request.query_params.getlist("meets[]", []),
-                assembly_slug=self.kwargs["assembly_slug"],
+                assembly=assembly,
             )
 
         else:

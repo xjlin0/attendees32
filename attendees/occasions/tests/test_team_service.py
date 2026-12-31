@@ -72,7 +72,7 @@ class TestTeamService:
 
     def test_by_assembly_meets(self):
         qs = TeamService.by_assembly_meets(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug]
         )
         assert qs.count() == 2

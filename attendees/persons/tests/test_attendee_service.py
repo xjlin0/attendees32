@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.models import Group
-from attendees.users.models import User
+from attendees.users.models import Menu, MenuAuthGroup, User
 from attendees.whereabouts.models import Organization, Division
 from attendees.persons.models import Attendee, Attending, AttendingMeet, Category, Registration, Relation, Folk, FolkAttendee, Past
 from attendees.persons.models.enum import GenderEnum
@@ -89,7 +89,7 @@ class TestAttendeeService:
 
     def test_by_assembly_meets(self):
         qs = AttendeeService.by_assembly_meets(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug]
         )
         assert qs.count() == 1
@@ -223,6 +223,14 @@ class TestAttendeeService:
         assert matched["can_join"] is False
 
     def test_fast_onboard(self):
+        self.user.groups.add(self.group)
+        MenuAuthGroup.objects.create(
+            menu=Menu.objects.create(
+                organization=self.organization, url_name="rosters_list_view", display_name="Rosters", html_type="a"
+            ),
+            auth_group=self.group,
+            write=True,
+        )
         attendees_data = [{
             "first_name": "Alice",
             "last_name": "Smith",

@@ -20,7 +20,9 @@ class UpdateSpatialAPIView(APIView):
     def post(self, request, pk, format=None):
         logger.info(f"UpdateSpatialAPIView: {pk}")
         try:
-            place = Place.objects.select_related('address').get(pk=pk)
+            place = Place.objects.select_related('address').get(
+                pk=pk, organization=request.user.organization
+            )
         except Place.DoesNotExist:
             return Response(
                 {"detail": "Place not found."},

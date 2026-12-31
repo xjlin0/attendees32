@@ -3,15 +3,15 @@ import time
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.whereabouts.models import Place
 from attendees.whereabouts.serializers import PlaceMinimalSerializer
 
 
-class ApiUserPlaceViewSet(LoginRequiredMixin, ModelViewSet):
+class ApiUserPlaceViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
     """
-    API endpoint that allows Place to be viewed or edited.
+    API endpoint that allows Place to be viewed.
     """
 
     serializer_class = PlaceMinimalSerializer

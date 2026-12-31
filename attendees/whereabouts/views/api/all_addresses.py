@@ -1,17 +1,17 @@
 import time
 
-from address.models import Address
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
+from attendees.users.authorization.access import organization_addresses
 from attendees.whereabouts.serializers import AddressSerializer
 
 
-class ApiAllAddressViewSet(LoginRequiredMixin, ModelViewSet):
+class ApiAllAddressViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
     """
-    API endpoint that allows Place to be viewed or edited.
+    API endpoint that allows Address of the places of the organization to be viewed.
     """
 
     serializer_class = AddressSerializer
@@ -29,9 +29,9 @@ class ApiAllAddressViewSet(LoginRequiredMixin, ModelViewSet):
             keyword = "".join(map(str, keywords))
 
             if address_id:
-                return Address.objects.filter(pk=address_id)
+                return organization_addresses(self.request.user).filter(pk=address_id)
             else:
-                return Address.objects.filter(
+                return organization_addresses(self.request.user).filter(
                     Q(street_number__icontains=keyword)
                     | Q(route__icontains=keyword)
                     | Q(raw__icontains=keyword)

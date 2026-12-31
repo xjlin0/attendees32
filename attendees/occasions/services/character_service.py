@@ -1,15 +1,15 @@
 from django.db.models import Case, Q, When
 
 from attendees.occasions.models import Character
-from attendees.persons.models import AttendingMeet
+from attendees.persons.models import AttendingMeet, Utility
 
 
 class CharacterService:
     @staticmethod
-    def by_assembly_meets(assembly_slug, meet_slugs):
+    def by_assembly_meets(assembly, meet_slugs):
         return (
             Character.objects.filter(
-                assembly__slug=assembly_slug,
+                assembly=assembly,
                 assembly__meet__slug__in=meet_slugs,
             )
             .order_by(
@@ -49,7 +49,7 @@ class CharacterService:
             filters["assembly__in"] = assemblies
 
         if search_value and search_operation == 'contains':
-            filters[f'{search_column}__icontains'] = search_value
+            filters[f'{Utility.queryable_path(search_column)}__icontains'] = search_value
 
         return Character.objects.filter(**filters).order_by(
             Case(
