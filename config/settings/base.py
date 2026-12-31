@@ -146,6 +146,7 @@ AUTH_PASSWORD_VALIDATORS = [
 MIDDLEWARE = [
     "attendees.middleware.XForwardedForMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "attendees.middleware.ContentSecurityPolicyMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "attendees.middleware.Early404Middleware",

@@ -94,3 +94,21 @@ class XForwardedForMiddleware:
         if "HTTP_X_FORWARDED_FOR" in request.META:
             request.META["REMOTE_ADDR"] = request.META["HTTP_X_FORWARDED_FOR"].split(",")[0].strip()
         return self.get_response(request)
+
+
+class ContentSecurityPolicyMiddleware:
+    """
+    The part of a Content-Security-Policy no page depends on: no plugins, no <base> of another site, and no framing
+    beyond X_FRAME_OPTIONS. It doesn't limit scripts yet, since the pages have inline ones and load some from CDNs.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        ancestors = "'self'" if settings.X_FRAME_OPTIONS == "SAMEORIGIN" else "'none'"
+        response.headers.setdefault(
+            "Content-Security-Policy", f"object-src 'none'; base-uri 'self'; frame-ancestors {ancestors}"
+        )
+        return response

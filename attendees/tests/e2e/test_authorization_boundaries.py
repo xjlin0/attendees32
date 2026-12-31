@@ -950,6 +950,14 @@ class TestSecondBatch:
             )
 
 
+
+    def test_174_pages_have_a_content_security_policy(self, client, settings):
+        for options, ancestors in (("DENY", "'none'"), ("SAMEORIGIN", "'self'")):
+            settings.X_FRAME_OPTIONS = options
+            policy = client.get("/accounts/login/").headers["Content-Security-Policy"]
+            assert "object-src 'none'" in policy and f"frame-ancestors {ancestors}" in policy
+
+
 class TestMfaOfTheAdmin:
     """Issue 149."""
 
