@@ -50,7 +50,7 @@ class NearestNeighborsAPIView(SpyGuard, APIView):
         except Exception as e:
             logger.error(f"Error fetching nearest neighbors: {e}", exc_info=True)
             return Response(
-                {"detail": f"Error fetching nearest neighbors: {e}"},
+                {"detail": "Error fetching nearest neighbors: please contact the administrator."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

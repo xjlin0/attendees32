@@ -1,5 +1,3 @@
-import logging
-
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.aggregates import Count
 from django.db.models import Q
@@ -13,8 +11,7 @@ from attendees.occasions.serializers import AttendanceEtcSerializer
 from attendees.occasions.services import AttendanceService
 from attendees.persons.models import Utility
 from attendees.users.authorization.access import ATTENDANCE_WRITING_PAGES, require_write_on_pages
-
-logger = logging.getLogger(__name__)
+from attendees.utils.api_errors import refused, unexpected_error
 
 
 class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
@@ -35,22 +32,12 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
         if isinstance(exc, (DjangoValidationError, serializers.ValidationError)):
             messages = exc.messages if hasattr(exc, "messages") else (exc.detail if hasattr(exc, "detail") else [str(exc)])
             detail_msg = " ".join([str(m) for m in messages]) if isinstance(messages, (list, tuple)) else str(messages)
-            return Response(
-                {"detail": detail_msg},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return refused({"detail": detail_msg})
 
         try:
             return super().handle_exception(exc)
         except Exception as unhandled_exc:
-            logger.exception(f"Unhandled exception in {self.__class__.__name__}: {unhandled_exc}")
-            return Response(
-                {
-                    "detail": f"Internal server error: {str(unhandled_exc)}",
-                    "error": str(unhandled_exc),
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return unexpected_error(self, unhandled_exc)
 
     def require_write(self):
         require_write_on_pages(

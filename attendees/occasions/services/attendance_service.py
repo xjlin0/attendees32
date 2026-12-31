@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta
 
 import pytz
@@ -11,6 +12,8 @@ from attendees.occasions.models import Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Utility
 from attendees.persons.services import AttendeeService
 from attendees.users.authorization.access import readable_meets_q, visible_attendees
+
+logger = logging.getLogger(__name__)
 
 
 class AttendanceService:
@@ -510,8 +513,9 @@ class AttendanceService:
                 raise serializers.ValidationError({"gathering": f"Meet not found for: {meet}"})
             try:
                 gathering_obj, _ = GatheringService.get_or_create_single_gathering(meet_obj, start)
-            except Exception as e:
-                raise serializers.ValidationError({"gathering": str(e)})
+            except Exception:
+                logger.exception("Cannot find or create the gathering of meet %s", meet_obj.pk)
+                raise serializers.ValidationError({"gathering": "No gathering can be made of this meet and start time."})
             gathering_id = gathering_obj.id
             data_dict['gathering'] = gathering_id
 

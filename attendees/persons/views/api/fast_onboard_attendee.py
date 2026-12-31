@@ -1,4 +1,3 @@
-import logging
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -6,8 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attendees.persons.services import FastOnboardService
-
-logger = logging.getLogger(__name__)
+from attendees.utils.api_errors import refused, unexpected_error
 
 
 class ApiFastOnboardAttendeeViewSet(viewsets.ViewSet):
@@ -23,25 +21,17 @@ class ApiFastOnboardAttendeeViewSet(viewsets.ViewSet):
         if isinstance(exc, DjangoValidationError):
             messages = exc.messages if hasattr(exc, "messages") else [str(exc)]
             detail_msg = " ".join(messages)
-            return Response(
+            return refused(
                 {
                     "detail": detail_msg,
                     "birthday": detail_msg if any("date" in m.lower() for m in messages) else detail_msg,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+                }
             )
 
         try:
             return super().handle_exception(exc)
         except Exception as unhandled_exc:
-            logger.exception(f"Unhandled exception in {self.__class__.__name__}: {unhandled_exc}")
-            return Response(
-                {
-                    "detail": f"Internal server error: {str(unhandled_exc)}",
-                    "error": str(unhandled_exc),
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return unexpected_error(self, unhandled_exc)
 
     def create(self, request, *args, **kwargs):
         meet_slug = request.data.get("meet_slug")
@@ -58,11 +48,15 @@ class ApiFastOnboardAttendeeViewSet(viewsets.ViewSet):
 
         if not attendees_data or not isinstance(attendees_data, list):
             raise ValidationError({"attendees_data": "attendees_data list is required."})
+        if not all(isinstance(attendee, dict) for attendee in attendees_data):
+            raise ValidationError({"attendees_data": "Every attendee has to be an object."})
 
         companions = request.data.get("companions")
         if not companions and request.data.get("parent_data"):
             p_data = request.data.get("parent_data")
             companions = [p_data] if isinstance(p_data, dict) else p_data
+        if companions and not (isinstance(companions, list) and all(isinstance(person, dict) for person in companions)):
+            raise ValidationError({"companions": "Companions have to be a list of objects."})
 
         unaccompanied = bool(request.data.get("unaccompanied", False))
         gathering_id = request.data.get("gathering_id")

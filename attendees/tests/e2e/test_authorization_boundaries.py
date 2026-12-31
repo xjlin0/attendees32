@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+import requests
 from address.models import Address
 from allauth.mfa.totp.internal import auth as totp_auth
 from django.contrib.auth.models import Group
@@ -43,6 +44,7 @@ from attendees.tests.golden.constants import AssemblySlugs, MeetSlugs
 from attendees.users.models import Menu, MenuAuthGroup
 from attendees.users.models.user import allow_coworker
 from attendees.whereabouts.models import Division, Organization, Place
+from attendees.whereabouts.services.coordinates_service import CoordinatesService
 
 pytestmark = pytest.mark.django_db
 
@@ -902,6 +904,50 @@ class TestSecondBatch:
         with patch("attendees.persons.management.commands.advance_grades.advance_grades", return_value=result):
             call_command("advance_grades", verbosity=2, stdout=out)
         assert "Bo\\x1b[2J\\nroot# \\u202eok 陳: G1 -> G2" in out.getvalue()
+
+    def test_172_173_errors_are_for_the_log(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        for url, action, service in (
+            ("/persons/api/search_attendees_for_roster/", "get", "RosterSearchService.search_for_roster"),
+            ("/persons/api/fast_onboard_attendee/", "post", "FastOnboardService.fast_onboard"),
+        ):
+            data = {"meet_slug": "x", "attendees_data": [{"first_name": "x"}]}
+            with patch(f"attendees.persons.services.{service}", side_effect=RuntimeError("table_x at /srv/secret")):
+                response = getattr(client, action)(url, data, **({"format": "json"} if action == "post" else {}))
+            assert response.status_code == 500
+            assert "secret" not in response.content.decode()
+
+        onboarding = {"meet_slug": MeetSlugs.CHINESE_SERVICE, "attendees_data": [None]}
+        assert client.post("/persons/api/fast_onboard_attendee/", onboarding, format="json").status_code == 400
+        broken = client.get(ATTENDANCES, {"meets[]": MeetSlugs.CHINESE_SERVICE, "sort": "[{oops"})
+        assert broken.status_code == 400 and "column" not in broken.content.decode()
+
+        attending = attendance_of(a_gathering()).attending_id
+        lost = client.post(ATTENDANCES, {"attending": attending, "meet": a_gathering().meet_id, "start": "soonish",
+                                         "category": 1}, format="json")
+        assert lost.status_code == 400 and "soonish" not in lost.content.decode()
+
+    def test_a_refused_attendance_leaves_no_gathering(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        meet = Meet.objects.get(slug=MeetSlugs.CHINESE_SERVICE)
+        meet.infos["signature_required_at"] = "check_in"
+        meet.save()
+        before = Gathering.objects.count()
+        response = client.post(ATTENDANCES, {
+            "attending": attendance_of(a_gathering()).attending_id, "meet": meet.pk, "start": "2031-03-02T10:00:00Z",
+            "category": 9,
+        }, format="json")
+        assert response.status_code == 400 and "signature" in response.content.decode()
+        assert Gathering.objects.count() == before
+
+    def test_a_failed_geocoding_does_not_tell_the_api_key(self, golden, settings):
+        settings.GOOGLE_MAPS_API_KEY = "top-secret-key"
+        address = Address.objects.create(street_number="1", route="Main St", raw="1 Main St")
+        failure = requests.ConnectionError("Max retries: /maps/api/geocode/json?address=1&key=top-secret-key")
+        with patch("attendees.whereabouts.services.coordinates_service.requests.get", side_effect=failure):
+            assert CoordinatesService.geocode_address(address.pk, return_details=True) == (
+                False, "Request error: ConnectionError",
+            )
 
 
 class TestMfaOfTheAdmin:

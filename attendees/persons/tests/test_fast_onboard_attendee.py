@@ -1073,7 +1073,7 @@ class TestFastOnboardAttendee:
             assert res.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
             assert "application/json" in res.headers["content-type"]
             assert "Internal server error" in res.data["detail"]
-            assert "Database explosion!" in res.data["error"]
+            assert "Database explosion!" not in str(res.data)
 
     def test_fast_onboard_with_existing_attendee_id_updates_and_merges_contacts(self):
         # 1. Create an existing attendee with phone1
