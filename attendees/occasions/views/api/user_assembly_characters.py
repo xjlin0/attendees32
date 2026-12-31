@@ -1,4 +1,3 @@
-import time
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
@@ -44,7 +43,6 @@ class ApiUserAssemblyCharactersViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

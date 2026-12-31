@@ -44,7 +44,6 @@ class ApiOrganizationMeetCharacterAttendanceStatsViewSet(viewsets.ReadOnlyModelV
                 )  # The start/finish will filter on Gathering instead of Attendance!!
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Has your account assigned an organization?"
             )

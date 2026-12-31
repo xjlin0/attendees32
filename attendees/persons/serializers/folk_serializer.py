@@ -74,9 +74,15 @@ class FolkSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializ
         return super().to_representation(instance)
 
     def _members(self, attendee_ids):
-        """The attendees of the ids sent, all of them in the requester's organization."""
+        """The attendees of the ids sent, all of them in the requester's organization and visible to the requester."""
+        from attendees.users.authorization.access import visible_attendees  # it imports the models of every app
+
         limited, organization = self.scoping_organization()
-        attendees = Attendee.objects.filter(division__organization=organization) if limited else Attendee.objects
+        user = getattr(self.context.get("request"), "user", None)
+        if user is not None:
+            attendees = visible_attendees(user)
+        else:
+            attendees = Attendee.objects.filter(division__organization=organization) if limited else Attendee.objects
         try:
             wanted = {str(UUID(str(attendee_id))) for attendee_id in attendee_ids}
         except ValueError:

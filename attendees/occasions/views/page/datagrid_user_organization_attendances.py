@@ -1,5 +1,4 @@
 import logging
-import time
 
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
@@ -48,7 +47,6 @@ class DatagridUserOrganizationAttendancesListView(RouteGuard, ListView):
             if self.request.accepts("text/html"):
                 return render(self.request, self.get_template_names()[0], context)
         else:
-            time.sleep(2)
             raise Http404("Have you registered any events of the organization?")
 
 

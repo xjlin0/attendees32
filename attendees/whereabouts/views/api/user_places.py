@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework.exceptions import AuthenticationFailed
@@ -51,7 +49,6 @@ class ApiUserPlaceViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

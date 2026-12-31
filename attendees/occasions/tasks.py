@@ -6,6 +6,7 @@ from celery.utils.log import get_task_logger
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.core.mail import send_mail
+from django.utils.html import escape
 
 from attendees.occasions.models import Meet, MessageTemplate
 from attendees.occasions.services import AttendanceService
@@ -22,13 +23,16 @@ def mail_result(mail_variables):
     :param mail_variables: dictionary of mail variables
     :return: text saying number of email triggered such as 1 or 0
     """
+    escaped = {  # names are typed by users, only the template's own text is HTML
+        key: escape(str(value)) if isinstance(value, (str, dict)) else value for key, value in mail_variables.items()
+    }
     mold = MessageTemplate.objects.get(pk=mail_variables["message_template_id"])
     emails_triggered = send_mail(
-        subject=mold.templates["subject"].format(**mail_variables),
+        subject=" ".join(mold.templates["subject"].format(**mail_variables).splitlines()),
         message="nobody see pure text",
         from_email=None,   # use the EMAIL_HOST_USER setting when None
         recipient_list=[mail_variables["recipient"]],
-        html_message=mold.templates["html_content"].format(**mail_variables),
+        html_message=mold.templates["html_content"].format(**escaped),
     )
     return f'{emails_triggered} email(s) triggered.'
 

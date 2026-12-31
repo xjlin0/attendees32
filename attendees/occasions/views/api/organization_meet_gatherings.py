@@ -1,5 +1,3 @@
-import time
-
 from django.db.models import Q
 from django.db.models.aggregates import Count
 from rest_framework import status, viewsets
@@ -117,7 +115,6 @@ class ApiOrganizationMeetGatheringsViewSet(viewsets.ModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

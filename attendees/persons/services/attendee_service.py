@@ -26,6 +26,7 @@ from attendees.persons.models import (  # , Relationship
     Utility, Past)
 from .attending_service import AttendingService
 from .folk_service import FolkService
+from attendees.users.authorization.access import readable_meets_q
 from attendees.whereabouts.models import Organization
 from attendees.whereabouts.services import PlaceService
 
@@ -190,7 +191,7 @@ class AttendeeService:
         )
         base = qs.select_related().prefetch_related()
         if with_aggregates:
-            base = AttendeeService.with_datagrid_aggregates(base, now, visitor_meet_id)
+            base = AttendeeService.with_datagrid_aggregates(base, now, visitor_meet_id, current_user)
         # Rows the chosen sort ties on (same gender, no birthday) come in id order, so a page is the same rows
         # whichever plan the database picks, and paging through ties neither repeats nor skips anyone.
         return base.filter(final_query).distinct().order_by(*orderby_list, "id")
@@ -199,8 +200,14 @@ class AttendeeService:
     DATAGRID_AGGREGATES = ("attendingmeets", "folkcities", "visitor_since")
 
     @staticmethod
-    def with_datagrid_aggregates(queryset, now, visitor_meet_id):
-        """The attendees grid's per-attendee aggregates: current participations, family places, visitor since."""
+    def with_datagrid_aggregates(queryset, now, visitor_meet_id, user):
+        """
+        The attendees grid's per-attendee aggregates: current participations, family places, visitor since.
+        Participations are those of the meets the user has columns for (AttendeesListView).
+        """
+        shown_meets = readable_meets_q(user, "attendings__attendingmeet__meet")
+        if not user.can_see_all_organizational_meets_attendees():
+            shown_meets &= Q(attendings__attendingmeet__meet__shown_audience=True)
         return queryset.annotate(
                 attendingmeets=Coalesce(JSONBAgg(  # Coalesce required or null/true/false will break sorting
                     Func(
@@ -210,7 +217,9 @@ class AttendeeService:
                         Value('attendingmeet_category'), 'attendings__attendingmeet__category',
                         function='jsonb_build_object',
                     ),
-                    filter=Q(attendings__attendingmeet__finish__gte=now, attendings__attendingmeet__is_removed=False),
+                    filter=shown_meets & Q(
+                        attendings__attendingmeet__finish__gte=now, attendings__attendingmeet__is_removed=False,
+                    ),
                     distinct=True,
                     default=[],
                 ), Value('[]'), output_field=JSONField()),

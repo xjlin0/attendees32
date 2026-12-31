@@ -4,17 +4,25 @@ Who can read or change what: across organizations, and between the members of on
 Every test acts as somebody signed in against records which are not theirs. The other organization is the seed's
 "heaven", given an attendee, a family, a gathering... of its own by the `heaven` fixture.
 """
+import base64
 from datetime import timedelta
+from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from address.models import Address
+from allauth.mfa.totp.internal import auth as totp_auth
 from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
+from django.urls import reverse
+from PIL import Image
+from rest_framework.exceptions import ValidationError
 from schedule.models import Calendar, CalendarRelation
 
-from attendees.occasions.models import Assembly, Attendance, Character, Gathering, Meet, Team
-from attendees.occasions.tasks import batch_create_gatherings
+from attendees.occasions.models import Assembly, Attendance, Character, Gathering, Meet, MessageTemplate, Team
+from attendees.occasions.serializers.attendance_etc_serializer import AttendanceEtcSerializer
+from attendees.occasions.tasks import batch_create_gatherings, mail_result
 from attendees.persons.models import (
     Attendee,
     Attending,
@@ -22,6 +30,7 @@ from attendees.persons.models import (
     Category,
     Folk,
     FolkAttendee,
+    Past,
     Registration,
     Relation,
     Utility,
@@ -29,7 +38,7 @@ from attendees.persons.models import (
 from attendees.persons.services import FolkService
 from attendees.tests.e2e.helpers import CONGREGATION_SLUG, target, window
 from attendees.tests.golden.constants import AssemblySlugs, MeetSlugs
-from attendees.users.models import MenuAuthGroup
+from attendees.users.models import Menu, MenuAuthGroup
 from attendees.users.models.user import allow_coworker
 from attendees.whereabouts.models import Division, Organization, Place
 
@@ -41,11 +50,6 @@ ATTENDINGMEETS = "/persons/api/organization_meet_character_attendingmeets/"
 ATTENDEE = "/persons/api/datagrid_data_attendee/"
 FAMILY = 0
 CREATED = (200, 201)
-
-
-@pytest.fixture(autouse=True)
-def no_delays(monkeypatch):
-    monkeypatch.setattr("time.sleep", lambda seconds: None)
 
 
 @pytest.fixture
@@ -624,3 +628,240 @@ class TestServices:
             [heaven.division.slug, *Division.objects.values_list("slug", flat=True)],
         )
         assert "Gabriel" not in str(list(families))
+
+
+def an_image(color):
+    content = BytesIO()
+    Image.new("RGB", (8, 8), color).save(content, "JPEG")
+    return "data:image/jpeg;base64," + base64.b64encode(content.getvalue()).decode()
+
+
+class TestDenialsAnswerAtOnce:
+    """Issues 155, 156, 158, 160, 162: a sleeping request holds the only worker."""
+
+    @pytest.mark.parametrize("url", [
+        "/occasions/api/nowhere/nothing/assembly_meet_attendances/",
+        "/occasions/api/nowhere/nothing/assembly_meet_gatherings/",
+        "/occasions/api/nowhere/nothing/assembly_meet_characters/",
+        "/occasions/api/organization_occurrences/?calendar=999999&start=2026-01-01&end=2026-02-01",
+        "/persons/api/attendee_families/",
+        "/persons/directory_report/",
+    ])
+    def test_nothing_sleeps(self, api_login, golden, monkeypatch, url):
+        naps = []
+        monkeypatch.setattr("time.sleep", naps.append)
+        client = target(api_login("golden_member"), golden.attendee("wong_wilson"))
+        client.raise_request_exception = False
+        client.get(url)
+        assert not naps
+
+
+class TestSecondBatch:
+    def test_146_a_place_of_somebody_else_is_not_reached_with_the_own_header(self, api_login, golden):
+        wilson, attendee_type = golden.attendee("wong_wilson"), ContentType.objects.get_for_model(Attendee)
+        client = api_login("golden_member")
+        target(client, client.user.attendee)
+        place, own = (
+            Place.objects.create(
+                organization=client.user.organization, address=Address.objects.create(raw=f"{owner.pk} Private Ln"),
+                content_type=attendee_type, object_id=str(owner.pk), display_name="home",
+            ) for owner in (wilson, client.user.attendee)
+        )
+        url = f"/whereabouts/api/datagrid_data_place/{place.pk}/"
+        assert "Private" not in client.get(url).content.decode()
+        assert client.patch(url, {"display_name": "mine"}, format="json").status_code == 404
+        assert client.delete(url).status_code == 404
+        assert "Private" in client.get(f"/whereabouts/api/datagrid_data_place/{own.pk}/").content.decode()
+
+    def test_150_a_member_joins_no_other_family_and_adds_no_stranger(self, api_login, golden):
+        client = api_login("golden_member")
+        me, wilson = client.user.attendee, golden.attendee("wong_wilson")
+        target(client, me)
+        role = Relation.objects.get(title="self")
+        theirs = Folk.objects.create(division=wilson.division, category_id=FAMILY, display_name="Wong")
+        FolkAttendee.objects.create(folk=theirs, attendee=wilson, role=role)
+        mine = Folk.objects.create(division=me.division, category_id=FAMILY, display_name="mine")
+        own = FolkAttendee.objects.create(folk=mine, attendee=me, role=role)
+        url = "/persons/api/datagrid_data_familyattendees/"
+        for folk, attendee in ((theirs, me), (mine, wilson), (theirs, wilson)):
+            data = {"folk": str(folk.pk), "attendee": str(attendee.pk), "role": role.pk}
+            assert client.post(url, data, format="json").status_code == 400
+        assert client.patch(f"{url}{own.pk}/", {"folk": str(theirs.pk)}, format="json").status_code == 400
+        assert client.patch(f"{url}{own.pk}/", {"attendee": str(wilson.pk)}, format="json").status_code == 400
+        assert client.patch(f"{url}{own.pk}/", {"display_order": 3}, format="json").status_code == 200
+        families = client.post(
+            "/persons/api/attendee_families/",
+            {"display_name": "x", "category": FAMILY, "division": me.division_id, "attendees": [str(wilson.pk)]},
+            format="json",
+        )
+        assert families.status_code == 400
+
+    @pytest.fixture
+    def past_editor(self, api_login, golden):
+        client = target(api_login("golden_data_organizer"), golden.attendee("wong_wilson"))
+        menu = Menu.objects.filter(organization=client.user.organization, category="API")
+        menu.get_or_create(
+            url_name="api_categorized_pasts_view_set_note",
+            defaults={"organization": client.user.organization, "category": "API", "display_name": "notes"},
+        )
+        note, _ = menu.get_or_create(
+            url_name="api_categorized_pasts_view_set_note", organization=client.user.organization, category="API",
+        )
+        group = client.user.groups.first()
+        MenuAuthGroup.objects.get_or_create(menu=note, auth_group=group, defaults={"read": True, "write": True})
+        client.column, _ = Menu.objects.get_or_create(
+            url_name="api_attendee_folkattendee_secret_column", organization=client.user.organization, category="API",
+            defaults={"display_name": "secret"},
+        )
+        MenuAuthGroup.objects.filter(menu=client.column).delete()
+        client.group = group
+        return client
+
+    def test_151_the_secret_audience_needs_the_secret_column(self, past_editor, golden):
+        wilson, me = golden.attendee("wong_wilson"), past_editor.user.attendee_uuid_str()
+        category = Category.objects.filter(type="note").first()
+        past = Past.objects.create(
+            subject=wilson, category=category, display_name="n", organization=past_editor.user.organization,
+            infos={"show_secret": {me: True}, "comment": "a"},
+        )
+        url = f"/persons/api/categorized_pasts/{past.pk}/?category__type=note"
+        intruder = {"show_secret": {me: True, str(golden.attendee("chen_joshua").pk): True}}
+        assert past_editor.patch(url, {"infos": intruder}, format="json").status_code == 400
+        assert past_editor.patch(url, {"infos": {"show_secret": {}}}, format="json").status_code == 400
+        assert past_editor.patch(url, {"infos": {"comment": "b"}}, format="json").status_code == 200
+        past.refresh_from_db()
+        assert past.infos == {"show_secret": {me: True}, "comment": "b"}
+
+        MenuAuthGroup.objects.create(menu=past_editor.column, auth_group=past_editor.group, read=True, write=True)
+        assert past_editor.patch(url, {"infos": intruder}, format="json").status_code == 200
+
+    def test_152_the_grid_has_no_participations_of_hidden_meets(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        url = "/persons/api/datagrid_data_attendees/"
+
+        def slugs():
+            found = rows(client.get(url, {"take": 1000, "meets": "[]"}))
+            return {am["meet_slug"] for row in found for am in row["attendingmeets"]}
+
+        assert {MeetSlugs.THE_ROCK, MeetSlugs.CHINESE_SERVICE} <= slugs()
+        meet = Meet.objects.get(slug=MeetSlugs.THE_ROCK)
+        meet.infos["allowed_groups"] = ["somebody_else"]
+        meet.save()
+        assert MeetSlugs.THE_ROCK not in slugs()
+        assert MeetSlugs.CHINESE_SERVICE in slugs()
+
+    def test_152_nor_of_meets_not_shown_to_members(self, api_login, golden):
+        client = api_login("golden_member")
+        group = client.user.groups.first()
+        meet = Meet.objects.get(slug=MeetSlugs.CHINESE_SERVICE)
+        attending = client.user.attendee.attendings.first() or Attending.objects.create(attendee=client.user.attendee)
+        now = Utility.now_with_timezone()
+        AttendingMeet.objects.create(
+            attending=attending, meet=meet, character=meet.major_character, category_id=1,
+            start=now - timedelta(days=1), finish=now + timedelta(days=9),
+        )
+        for shown in (True, False):
+            meet.infos["allowed_groups"], meet.shown_audience = [group.name], shown
+            meet.save()
+            found = rows(client.get("/persons/api/datagrid_data_attendees/", {"take": 10, "meets": "[]"}))
+            assert (meet.slug in {am["meet_slug"] for row in found for am in row["attendingmeets"]}) is shown
+
+    @pytest.fixture
+    def signing(self, golden, settings, tmp_path, monkeypatch):
+        attendance = attendance_of(a_gathering())
+        storage = Attendance._meta.get_field("file").storage
+        monkeypatch.setattr(storage, "location", str(tmp_path), raising=False)
+        monkeypatch.setattr(storage, "base_location", str(tmp_path), raising=False)
+
+        def sign(data):
+            serializer = AttendanceEtcSerializer(attendance, data={"encoded_file": data}, partial=True)
+            serializer.is_valid(raise_exception=True)
+            return serializer.save()
+        return sign
+
+    def test_157_a_new_signature_replaces_the_file(self, signing, django_capture_on_commit_callbacks, monkeypatch):
+        first = signing(an_image("red")).file
+        name, storage = first.name, first.storage
+        assert storage.exists(name)
+        later = Utility.now_with_timezone() + timedelta(seconds=5)
+        monkeypatch.setattr(Utility, "now_with_timezone", staticmethod(lambda *args: later))
+        with django_capture_on_commit_callbacks(execute=True):
+            second = signing(an_image("blue")).file
+        assert second.name != name and storage.exists(second.name)
+        assert not storage.exists(name)
+
+    @pytest.mark.parametrize("data", [
+        "nonsense", "data:text/html;base64,PGI+", "data:image/jpeg;base64," + "A" * 5_000_000,
+    ])
+    def test_157_only_images_of_a_reasonable_size(self, signing, data):
+        with pytest.raises(ValidationError):
+            signing(data)
+
+    def test_159_161_the_number_of_lines_is_bounded(self):
+        assert Utility.bounded_int("999999999", 2, 0, 50) == 50
+        assert Utility.bounded_int("-4", 2, 0, 50) == 0
+        assert Utility.bounded_int("many", 2, 0, 50) == 2
+        assert Utility.bounded_int(None, 26, 1, 500) == 26
+
+    def test_159_161_on_the_reports(self, api_login):
+        client = api_login("golden_data_organizer")
+        for url, sent, key in (
+            ("/persons/attendingmeet_envelopes/", {"newLines": 10**9}, "newLines"),
+            ("/persons/directory_report/", {"pageBreaksBeforeIndex": 10**9, "indexRowPerPage": 0}, "index_page_breaks"),
+        ):
+            response = client.get(url, {"meet": MeetSlugs.CHINESE_SERVICE, **sent})
+            assert response.status_code == 200
+            assert len(response.context[key]) == 50
+
+    def test_165_names_are_text_in_mails(self, mailoutbox):
+        template = MessageTemplate.objects.create(
+            organization=Organization.objects.first(), type="t",
+            templates={"subject": "{meet_name}", "html_content": "<b>{meet_name}</b> {number_created}"},
+        )
+        mail_result({
+            "message_template_id": template.pk, "recipient": "a@example.com", "number_created": 3,
+            "meet_name": 'R&D\n<a href="https://evil.example">x</a>',
+        })
+        body = mailoutbox[0].alternatives[0][0]
+        assert body.startswith("<b>R&amp;D") and "<a" not in body and body.endswith("</b> 3")
+        assert "\n" not in mailoutbox[0].subject
+
+
+class TestMfaOfTheAdmin:
+    """Issue 149."""
+
+    BACKUP = "admin:download_sql_backup"
+
+    @pytest.fixture
+    def admin(self, client, django_user_model, settings):
+        settings.MFA_ENFORCED = True
+        user = django_user_model.objects.create_superuser("root", "root@example.com", "pass-word-1")
+        client.force_login(user)
+        client.root = user
+        return client
+
+    def test_a_password_is_not_enough(self, admin):
+        response = admin.get(reverse("admin:index"), follow=True)
+        assert reverse("mfa_index") in response.redirect_chain[1][0]
+        with patch("attendees.users.admin.subprocess.run") as dump:
+            assert admin.post(reverse(self.BACKUP), {"pwd": "pass-word-1"}).status_code == 302
+        dump.assert_not_called()
+
+    def test_the_admin_login_form_is_not_offered(self, admin):
+        admin.logout()
+        response = admin.post(reverse("admin:login"), {"username": "root", "password": "pass-word-1"})
+        assert response.url.startswith(reverse("account_login"))
+        assert "_auth_user_id" not in admin.session
+
+    def test_with_a_code_the_admin_opens(self, admin):
+        secret = totp_auth.generate_totp_secret()
+        totp_auth.TOTP.activate(admin.root, secret)
+        asked = admin.get(reverse("admin:login"), {"next": reverse("admin:index")})
+        assert asked.url.startswith(reverse("mfa_reauthenticate"))
+        code = totp_auth.format_hotp_value(totp_auth.hotp_value(secret, next(totp_auth.yield_hotp_counters_from_time())))
+        assert admin.post(asked.url, {"code": code}).url == reverse("admin:index")
+        assert admin.get(reverse("admin:index")).status_code == 200
+
+    def test_nothing_changes_when_not_enforced(self, admin, settings):
+        settings.MFA_ENFORCED = False
+        assert admin.get(reverse("admin:index")).status_code == 200

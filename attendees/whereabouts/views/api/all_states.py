@@ -1,5 +1,3 @@
-import time
-
 from address.models import State
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
@@ -37,7 +35,6 @@ class ApiAllStateViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

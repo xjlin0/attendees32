@@ -1,5 +1,3 @@
-import time
-
 from django.db import models
 from django.db.models import Case, F, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
@@ -128,7 +126,6 @@ class ApiAttendeeFolksViewsSet(viewsets.ModelViewSet):
             target_attendee.save(update_fields=['modified'])
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {instance.__class__.__name__}"
             )

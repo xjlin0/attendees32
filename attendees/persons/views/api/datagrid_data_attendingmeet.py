@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models.expressions import F
 from django.shortcuts import get_object_or_404
@@ -49,7 +47,6 @@ class ApiDatagridDataAttendingMeetViewSet(
         """SpyGuard checked the attendee of the header; the attending in the data may be of somebody else."""
         attending = serializer.validated_data.get("attending")
         if attending and not visible_attendees(self.request.user).filter(pk=attending.attendee_id).exists():
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to enroll that attendee")
 
     def perform_create(self, serializer):
@@ -77,7 +74,6 @@ class ApiDatagridDataAttendingMeetViewSet(
             instance.delete()
             target_attendee.save(update_fields=['modified'])
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {instance.__class__.__name__}"
             )

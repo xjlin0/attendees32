@@ -128,7 +128,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         if not request.user.belongs_to_groups_of(
             organization.infos.get("groups_see_all_meets_attendees", [])
         ):
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to merge that attendee.")
 
         try:
@@ -149,7 +148,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         if not request.user.belongs_to_groups_of(
             organization.infos.get("groups_see_all_meets_attendees", [])
         ):
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to merge attendees.")
         ids = [request.query_params.get(name) for name in ("a", "b")]
         if not all(ids):
@@ -175,7 +173,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         if not request.user.belongs_to_groups_of(
             organization.infos.get("groups_see_all_meets_attendees", [])
         ):
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to unmerge that attendee.")
 
         try:
@@ -245,7 +242,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         """
         user = self.request.user
         if not (Menu.user_can_create_attendee(user) or user.can_see_all_organizational_meets_attendees()):
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to create Attendee")
 
         organization = user.organization
@@ -310,7 +306,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
                 raise
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to update {target_attendee.__class__.__name__}"
             )
@@ -321,7 +316,6 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         ):  # intentionally forbid user delete him/herself
             AttendeeService.destroy_with_associations(instance)
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {instance.__class__.__name__}"
             )

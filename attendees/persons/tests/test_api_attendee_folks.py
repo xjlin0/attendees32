@@ -88,8 +88,7 @@ class TestApiAttendeeFolksViewsSet:
         mock_target_attendee.save.assert_called_once_with(update_fields=['modified'])
 
     @patch('attendees.persons.views.api.attendee_folks.get_object_or_404')
-    @patch('attendees.persons.views.api.attendee_folks.time.sleep')
-    def test_perform_destroy_permission_denied(self, mock_sleep, mock_get_object_or_404):
+    def test_perform_destroy_permission_denied(self, mock_get_object_or_404):
         view = ApiAttendeeFolksViewsSet()
         view.request = MagicMock()
         view.request.META = {"HTTP_X_TARGET_ATTENDEE_ID": "1"}

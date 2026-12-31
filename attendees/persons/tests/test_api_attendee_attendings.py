@@ -26,8 +26,7 @@ class TestApiAttendeeAttendingsViewSet:
         mock_filter.assert_called()
 
     @patch('attendees.persons.views.api.attendee_attendings.get_object_or_404')
-    @patch('attendees.persons.views.api.attendee_attendings.time.sleep')
-    def test_get_queryset_permission_denied(self, mock_sleep, mock_get_object_or_404):
+    def test_get_queryset_permission_denied(self, mock_get_object_or_404):
         view = ApiAttendeeAttendingsViewSet()
         view.request = MagicMock()
         view.kwargs = {}
@@ -44,7 +43,6 @@ class TestApiAttendeeAttendingsViewSet:
         
         with pytest.raises(PermissionDenied):
             view.get_queryset()
-        mock_sleep.assert_called_once_with(2)
 
     @patch('attendees.persons.views.api.attendee_attendings.get_object_or_404')
     def test_perform_update_success(self, mock_get_object_or_404):
@@ -65,8 +63,7 @@ class TestApiAttendeeAttendingsViewSet:
         target_attendee.save.assert_called_once_with(update_fields=['modified'])
 
     @patch('attendees.persons.views.api.attendee_attendings.get_object_or_404')
-    @patch('attendees.persons.views.api.attendee_attendings.time.sleep')
-    def test_perform_update_permission_denied(self, mock_sleep, mock_get_object_or_404):
+    def test_perform_update_permission_denied(self, mock_get_object_or_404):
         view = ApiAttendeeAttendingsViewSet()
         view.request = MagicMock()
         view.request.META = {"HTTP_X_TARGET_ATTENDEE_ID": "1"}

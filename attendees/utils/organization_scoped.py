@@ -60,6 +60,29 @@ class OrganizationScopedSubjectMixin(OrganizationScopedRelationsMixin):
         return attrs
 
 
+class SecretAudienceMixin:
+    """
+    infos.show_secret says who may read a record. Changing it takes the "Secret?" column of the menu settings, as the
+    grids show it; for others it stays as it was, and an attempt to change it is refused.
+    """
+
+    SECRET_COLUMN = "api_attendee_folkattendee_secret_column"
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        user = getattr(self.context.get("request"), "user", None)
+        infos = attrs.get("infos")
+        if user is None or not isinstance(infos, dict) or self.SECRET_COLUMN in user.allowed_url_names():
+            return attrs
+        current = (getattr(self.instance, "infos", None) or {}).get("show_secret") or {}
+        if "show_secret" not in infos:
+            if current:  # infos are replaced whole, leaving it out would publish the record
+                attrs["infos"] = {**infos, "show_secret": current}
+        elif (infos["show_secret"] or {}) != current:
+            raise serializers.ValidationError({"infos": "You do not have permission to change who sees it."})
+        return attrs
+
+
 def subject_belongs_to(organization, content_type, object_id):
     """Whether the attendee, folk or other subject of a generic relation is a row of the organization."""
     model = content_type.model_class() if content_type else None

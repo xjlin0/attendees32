@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, F, Prefetch, When
 from django.shortcuts import get_object_or_404
@@ -86,7 +84,6 @@ class ApiUserAssemblyMeetsViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization? Does your user associate with an attendee?"
             )

@@ -70,7 +70,6 @@ class OccurrencesCalendarsViewSet(viewsets.ReadOnlyModelViewSet):
                     ).get_occurrences()
 
             else:
-                time.sleep(2)
                 raise AuthenticationFailed(
                     detail="Has your organization assigned a calendar? Please specify start and end time!"
                 )

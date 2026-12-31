@@ -1,5 +1,3 @@
-import time
-
 from django.db.models.aggregates import Count
 from django.db.models import Q
 from rest_framework import viewsets
@@ -105,7 +103,6 @@ class ApiOrganizationMeetCharacterAttendingMeetsViewSet(viewsets.ModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )
@@ -113,7 +110,6 @@ class ApiOrganizationMeetCharacterAttendingMeetsViewSet(viewsets.ModelViewSet):
     def require_visible_attending(self, serializer):
         attending = serializer.validated_data.get("attending")
         if attending and not visible_attendees(self.request.user).filter(pk=attending.attendee_id).exists():
-            time.sleep(2)
             raise PermissionDenied(detail="Not allowed to enroll that attendee")
 
     def perform_create(self, serializer):
@@ -139,7 +135,6 @@ class ApiOrganizationMeetCharacterAttendingMeetsViewSet(viewsets.ModelViewSet):
             target_attendee.save(update_fields=['modified'])
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {instance.__class__.__name__}"
             )

@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q, Value
 from django.db.models.functions import Concat
@@ -36,7 +34,6 @@ class ApiUserAssemblyViewSet(viewsets.ReadOnlyModelViewSet):
             ).filter(extra_filter)
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Has your account assigned an organization?"
             )

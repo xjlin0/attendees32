@@ -1,5 +1,3 @@
-import time
-
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
@@ -69,7 +67,6 @@ class ApiAttendeeAttendingsViewSet(viewsets.ModelViewSet):
         # ).distinct()
 
         else:
-            time.sleep(2)
             raise PermissionDenied(detail="Are you data admin or counselor?")
 
     def perform_update(self, serializer):
@@ -81,7 +78,6 @@ class ApiAttendeeAttendingsViewSet(viewsets.ModelViewSet):
             target_attendee.save(update_fields=['modified'])
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail="Can't create attending across different organization"
             )
@@ -95,7 +91,6 @@ class ApiAttendeeAttendingsViewSet(viewsets.ModelViewSet):
             target_attendee.save(update_fields=['modified'])
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail="Can't create attending across different organization"
             )
@@ -109,7 +104,6 @@ class ApiAttendeeAttendingsViewSet(viewsets.ModelViewSet):
             target_attendee.save(update_fields=['modified'])
 
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {instance.__class__.__name__}"
             )

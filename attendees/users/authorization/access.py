@@ -84,13 +84,11 @@ def assembly_of_division(user, division_slug, assembly_slug):
     ).first()
 
 
-def organization_addresses(user):
-    """
-    The addresses, which have no organization themselves, of the organization's places and event sites. Home addresses
-    are only shown of the attendees the user may see.
-    """
-    organization = user.organization
-    places = Place.objects.filter(organization=organization, address__isnull=False)
+def visible_places(user):
+    """The organization's places, but those of attendees and families only when the user may see the attendee."""
+    if not user.organization:
+        return Place.objects.none()
+    places = Place.objects.filter(organization=user.organization)
     if not user.can_see_all_organizational_meets_attendees():
         attendee_type, folk_type = (ContentType.objects.get_for_model(model) for model in (Attendee, Folk))
         attendees = visible_attendees(user)
@@ -100,6 +98,16 @@ def organization_addresses(user):
             | Q(content_type=attendee_type, object_id__in=[str(pk) for pk in attendees.values_list("pk", flat=True)])
             | Q(content_type=folk_type, object_id__in=[str(pk) for pk in folks.values_list("pk", flat=True)])
         )
+    return places
+
+
+def organization_addresses(user):
+    """
+    The addresses, which have no organization themselves, of the organization's places and event sites. Home addresses
+    are only shown of the attendees the user may see.
+    """
+    organization = user.organization
+    places = visible_places(user).filter(address__isnull=False)
     address_type = ContentType.objects.get_for_model(Address)
     sites = {
         site_id

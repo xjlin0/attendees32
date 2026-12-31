@@ -1,5 +1,3 @@
-import time
-
 from django.db.models import F, Prefetch, Q
 from rest_framework import viewsets
 from rest_framework.exceptions import AuthenticationFailed
@@ -83,7 +81,6 @@ class OrganizationMeetsViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events/groups of the organization?"
             )

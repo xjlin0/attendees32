@@ -64,6 +64,6 @@ class TestDatagridDataPlace:
         response = client.put(
             f"/whereabouts/api/datagrid_data_place/{place.id}/", payload, format="json"
         )
-        assert response.status_code == 403
+        assert response.status_code == 404
         place.refresh_from_db()
         assert place.display_name != "hacked"

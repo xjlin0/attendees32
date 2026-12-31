@@ -1,5 +1,4 @@
 import logging
-from time import sleep
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
@@ -7,6 +6,7 @@ from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views.generic import ListView
 
+from attendees.persons.models import Utility
 from attendees.persons.services import FolkService
 from attendees.users.authorization import RouteGuard
 from attendees.whereabouts.models import Division
@@ -22,8 +22,8 @@ class DirectoryReportListView(RouteGuard, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         division_ids = self.request.GET.getlist('divisionSelector', [])
-        index_row_per_page = int(self.request.GET.get("indexRowPerPage", '26'))
-        page_breaks_before_index = int(self.request.GET.get("pageBreaksBeforeIndex", '2'))
+        index_row_per_page = Utility.bounded_int(self.request.GET.get("indexRowPerPage"), 26, 1, 500)
+        page_breaks_before_index = Utility.bounded_int(self.request.GET.get("pageBreaksBeforeIndex"), 2, 0, 50)
         user_org_settings = self.request.user.organization.infos.get("settings", {})
         indexes, families = FolkService.families_in_directory(
             directory_meet_id=user_org_settings.get('default_directory_meet'),
@@ -46,7 +46,6 @@ class DirectoryReportListView(RouteGuard, ListView):
         if self.request.user.privileged():  # data_admins and counselor
             return render(self.request, self.get_template_names()[0], context)
         else:
-            sleep(2)
             return HttpResponse(
                 "Based on your organization's settings, you do not have permissions to visit this!",
                 status=403,

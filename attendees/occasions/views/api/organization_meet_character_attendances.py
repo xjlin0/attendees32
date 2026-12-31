@@ -1,5 +1,4 @@
 import logging
-import time
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.aggregates import Count
@@ -178,7 +177,6 @@ class ApiOrganizationMeetCharacterAttendancesViewSet(viewsets.ModelViewSet):
                 )  # The start/finish will filter on Gathering instead of Attendance!!
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

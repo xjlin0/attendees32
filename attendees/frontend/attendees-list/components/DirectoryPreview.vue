@@ -43,13 +43,22 @@ const scrollView = ref<any>(null);
 // Only the latest click may fill the popup: a slower, earlier answer is another family's.
 let latest = 0;
 
+const PREVIEW_PATH = '/persons/directory_preview/';
+
+/** The answer is shown as HTML, so only our own preview page may give it, whatever preview_url the meet has. */
+function previewAddress(url: string): string {
+  const { origin, pathname, search } = new URL(url, window.location.href);
+  if (origin !== window.location.origin || !pathname.startsWith(PREVIEW_PATH)) throw new Error(`not a preview: ${url}`);
+  return pathname + search;
+}
+
 async function open(url: string, fullName: string) {
   const click = ++latest;
   title.value = `Directory preview for ${fullName}`;
   let html = 'Sorry the preview cannot be loaded';
   emit('busy', true);
   try {
-    html = await request<string>(url, {
+    html = await request<string>(previewAddress(url), {
       headers: { Accept: 'text/html, */*; q=0.01' },
       signal: AbortSignal.timeout(10000),
     });

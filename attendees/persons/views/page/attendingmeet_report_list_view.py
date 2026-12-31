@@ -1,4 +1,3 @@
-from time import sleep
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -43,7 +42,6 @@ class AttendingmeetReportListView(RouteGuard, ListView):
         if self.request.user.privileged():  # data_admins and counselor
             return render(self.request, self.get_template_names()[0], context)
         else:
-            sleep(2)
             return HttpResponse(
                 "Based on your organization's settings, you do not have permissions to visit this!",
                 status=403,

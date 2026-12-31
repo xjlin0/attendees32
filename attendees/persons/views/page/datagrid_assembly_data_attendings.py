@@ -1,5 +1,4 @@
 import logging
-from time import sleep
 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -112,7 +111,6 @@ class DatagridAssemblyDataAttendingsListView(RouteGuard, ListView):
                 )
                 return render(self.request, self.get_template_names()[0], context)
         else:
-            sleep(2)
             raise Http404("Have you registered any events of the organization?")
 
     # def get_attendances(self, args):

@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework import viewsets
@@ -69,7 +67,6 @@ class ApiOrganizationMeetCharacterAttendingsViewSetForAttendance(LoginRequiredMi
                 return Attending.objects.filter(filters).order_by('attendee__last_name')
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

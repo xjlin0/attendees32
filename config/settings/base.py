@@ -63,7 +63,7 @@ DJANGO_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
-    "django.contrib.admin",
+    "attendees.users.admin_apps.AttendeesAdminConfig",  # django.contrib.admin, with DJANGO_MFA_ENFORCED
     "django.forms",
 ]
 THIRD_PARTY_APPS = [

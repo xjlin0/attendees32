@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -29,7 +27,6 @@ class ApiAssemblyMeetAttendeesSet(viewsets.ReadOnlyModelViewSet):
             ).filter(pk__in=visible_attendees(self.request.user))  # with contacts
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

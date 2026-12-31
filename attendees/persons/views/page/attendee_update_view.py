@@ -1,5 +1,3 @@
-from time import sleep
-
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
@@ -116,7 +114,6 @@ class AttendeeUpdateView(RouteAndSpyGuard, UpdateView):
                 )
                 return render(self.request, self.get_template_names()[0], context)
         else:
-            sleep(2)
             raise Http404("Did you assigned an attendee? Have you registered any events of the organization?")
 
 

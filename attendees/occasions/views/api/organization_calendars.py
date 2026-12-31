@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.utils.decorators import method_decorator
@@ -40,7 +38,6 @@ class OrganizationCalendarsViewSet(viewsets.ReadOnlyModelViewSet):
             return Calendar.objects.filter(extra_filter).order_by('name')
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Has your account assigned an organization?"
             )

@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
 from django.utils.decorators import method_decorator
@@ -71,7 +69,6 @@ class OrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )
