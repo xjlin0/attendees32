@@ -841,8 +841,15 @@ class TestFastOnboardAttendee:
         assert bob_fa.role == self.relation_husband
         assert bob_fa.display_order == 1
 
-    def test_birthday_validation_future_and_invalid_year(self):
-        current_year = date.today().year
+    def test_birthday_validation_future_and_invalid_year(self, monkeypatch):
+        # Midyear, so that tomorrow is in the same year whichever day this runs.
+        class Midyear(date):
+            @classmethod
+            def today(cls):
+                return cls(2026, 6, 15)
+
+        monkeypatch.setattr("attendees.persons.services.fast_onboard_service.date", Midyear)
+        current_year = Midyear.today().year
 
         # 1. Year in future
         payload = {
@@ -869,7 +876,7 @@ class TestFastOnboardAttendee:
         assert "1900 or later" in str(res.data)
 
         # 3. Future date within current year
-        tomorrow = date.today() + timedelta(days=1)
+        tomorrow = Midyear.today() + timedelta(days=1)
         payload["kid_data"]["birthday_year"] = tomorrow.year
         payload["kid_data"]["birthday_month"] = tomorrow.month
         payload["kid_data"]["birthday_day"] = tomorrow.day
