@@ -88,7 +88,7 @@ Rather than hard-coding mixed bilingual strings in templates and Vue components,
 
 ## Interactive Mockup & Visual Walkthrough
 
-- **Live Clickable Mockup (Stage 0–4 preview):** https://vrwarp.github.io/attendees/ — includes interactive toggles for **Light/Dark**, **Ultrawide 3-Pane / Desktop / Mobile**, and **English / 繁體中文 / 简体中文** before later-stage code is merged.
+- **Live Clickable Mockup (Stage 0–4 preview):** https://htmlpreview.github.io/?https://github.com/vrwarp/attendees/blob/ui-revamp-screenshots/mockup/index.html — includes interactive toggles for **Light/Dark**, **Ultrawide 3-Pane / Desktop / Mobile**, and **English / 繁體中文 / 简体中文** before later-stage code is merged.
 
 ---
 
