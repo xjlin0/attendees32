@@ -44,8 +44,10 @@
        role="button">
       2FA
     </a>
-    <button class="btn btn-danger"
-            onclick="if(confirm('Are you sure to clear all datagrid VIEW settings? (data will NOT change)')) Attendees.utilities.deleteAllDevextremeSettings();">
+    <button type="button"
+            class="btn btn-danger"
+            data-clear-grid-settings
+            data-confirm="Are you sure to clear all datagrid VIEW settings? (data will NOT change)">
       Clear settings
     </button>
   </div>

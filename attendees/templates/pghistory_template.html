@@ -1,17 +1,8 @@
 {% extends "admin/object_history.html" %}
+{% load static %}
 
 {% block content %}
-  <script>
-    const styleSwitcher = {
-      "none": "",
-      "": "none",
-    };
-
-    function toggleDisplay(elementSelector) {
-      const element = document.querySelector(elementSelector);
-      element.style.display = styleSwitcher[element.style.display];
-    }
-  </script>
+  <script src="{% static 'js/admin/pghistory_toggle.js' %}" defer></script>
 
   <table id="change-history">
     <thead>
@@ -39,15 +30,15 @@
           <td style="width: 10%;">{{ item.pgh_label }}</td>
           <td align="right" style="width: 70%;">
             {% if item.pgh_context %}
-              <button class="button" style="align: right; padding: 3px;" onclick='toggleDisplay("#history-context-{{ forloop.counter0 }}")'>Context</button>
+              <button type="button" class="button" style="align: right; padding: 3px;" data-toggle-target="#history-context-{{ forloop.counter0 }}">Context</button>
             {% endif %}
 
             {% if item.pgh_data %}
-              <button class="button" style="align:right; padding: 3px;" onclick='toggleDisplay("#history-data-{{ forloop.counter0 }}")'>Data</button>
+              <button type="button" class="button" style="align:right; padding: 3px;" data-toggle-target="#history-data-{{ forloop.counter0 }}">Data</button>
             {% endif %}
 
             {% if item.pgh_diff %}
-              <button class="button" style="align:right; padding: 3px;" onclick='toggleDisplay("#history-diff-{{ forloop.counter0 }}")'>Changes</button>
+              <button type="button" class="button" style="align:right; padding: 3px;" data-toggle-target="#history-diff-{{ forloop.counter0 }}">Changes</button>
             {% endif %}
 
             {% if item.pgh_context %}

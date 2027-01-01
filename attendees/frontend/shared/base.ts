@@ -38,10 +38,51 @@ export const initBase = (): void => {
     }
   };
 
+  const initDeclarativeActions = () => {
+    document.addEventListener('click', (event) => {
+      const target = event.target as Element | null;
+      if (!target) return;
+
+      const backButton = target.closest<HTMLElement>('[data-history-back]');
+      if (backButton) {
+        event.preventDefault();
+        window.history.back();
+        return;
+      }
+
+      const clearButton = target.closest<HTMLElement>('[data-clear-grid-settings]');
+      if (clearButton) {
+        const message =
+          clearButton.dataset.confirm ||
+          'Are you sure to clear all datagrid VIEW settings? (data will NOT change)';
+        if (window.confirm(message)) {
+          (window as any).Attendees?.utilities?.deleteAllDevextremeSettings?.();
+        }
+        return;
+      }
+
+      const confirmButton = target.closest<HTMLElement>('[data-confirm-message]');
+      if (confirmButton) {
+        const message = confirmButton.dataset.confirmMessage;
+        if (message && !window.confirm(message)) {
+          event.preventDefault();
+        }
+      }
+    });
+
+    document.querySelectorAll('[data-strip-form-group-row] .form-group').forEach((el) => {
+      el.classList.remove('row');
+    });
+  };
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', highlightActiveNavbar);
+    document.addEventListener('DOMContentLoaded', () => {
+      highlightActiveNavbar();
+      initDeclarativeActions();
+    });
   } else {
     highlightActiveNavbar();
+    initDeclarativeActions();
   }
 };
 

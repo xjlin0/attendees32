@@ -17,6 +17,6 @@
 <form method="post">
   {% csrf_token %}
   <button class="btn btn-outline-primary" type="submit">{% trans "Continue" %}</button>
-  <input type="button" class="btn btn-outline-danger" value="Cancel" onclick="history.back()">
+  <input type="button" class="btn btn-outline-danger" value="Cancel" data-history-back>
 </form>
 {% endblock %}
