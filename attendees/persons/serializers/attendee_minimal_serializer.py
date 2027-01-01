@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from attendees.persons.models import Attendee, FolkAttendee
 from attendees.persons.serializers import FolkAttendeeSerializer
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 from attendees.whereabouts.models import Place
 from attendees.whereabouts.serializers import PlaceSerializer
 from attendees.whereabouts.serializers.place_serializer import PLACE_OWNERS_CACHE, place_owners
@@ -34,7 +35,9 @@ class AttendeeMinimalListSerializer(serializers.ListSerializer):
         return super().to_representation(items)
 
 
-class AttendeeMinimalSerializer(serializers.ModelSerializer):
+class AttendeeMinimalSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {"division": "organization"}
+
     places = PlaceSerializer(many=True, read_only=True)
     folkattendee_set = FolkAttendeeSerializer(read_only=True, many=True)
     photo = serializers.ImageField(

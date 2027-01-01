@@ -5,9 +5,9 @@ from attendees.persons.models import Category
 from attendees.persons.serializers import CategorySerializer
 
 
-class ApiAllCategoriesViewsSet(LoginRequiredMixin, viewsets.ModelViewSet):
+class ApiAllCategoriesViewsSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Category to be viewed or edited.
+    API endpoint that allows Category to be viewed.
     """
 
     serializer_class = CategorySerializer

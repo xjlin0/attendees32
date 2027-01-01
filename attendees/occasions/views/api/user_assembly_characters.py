@@ -1,4 +1,3 @@
-import time
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
@@ -12,9 +11,9 @@ from attendees.persons.models import Attendee
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyCharactersViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Character to be viewed or edited.
+    API endpoint that allows Character to be viewed.
     """
 
     serializer_class = CharacterSerializer
@@ -44,7 +43,6 @@ class ApiUserAssemblyCharactersViewSet(viewsets.ModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

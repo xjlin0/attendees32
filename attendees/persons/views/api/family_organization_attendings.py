@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -11,9 +9,9 @@ from attendees.users.authorization import PeekOther
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationAttendingsViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationAttendingsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Attending to be viewed or edited.
+    API endpoint that allows Attending to be viewed.
     """
 
     serializer_class = AttendingSerializer
@@ -37,7 +35,6 @@ class ApiFamilyOrganizationAttendingsViewSet(viewsets.ModelViewSet):
             )  # Todo: probably need to check if the meets belongs to the organization?
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

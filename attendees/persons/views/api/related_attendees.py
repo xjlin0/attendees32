@@ -5,7 +5,7 @@ from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from rest_framework import serializers
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.persons.models import Attendee
 from attendees.persons.serializers import AttendeeMinimalSerializer
@@ -23,9 +23,9 @@ class AttendeeLookupSerializer(serializers.ModelSerializer):
 
 
 @method_decorator([login_required], name='dispatch')
-class ApiRelatedAttendeesViewSet(SpyGuard, ModelViewSet):  # from GenericAPIView
+class ApiRelatedAttendeesViewSet(SpyGuard, ReadOnlyModelViewSet):  # from GenericAPIView
     """
-    API endpoint that allows single attendee to be viewed or edited.
+    API endpoint that allows single attendee to be viewed.
 
     `?fields=lookup` answers reads with only what a lookup shows (AttendeeLookupSerializer) instead of each attendee
     with their families and places, which a lookup of 30 attendees does not use and costs most of the request.

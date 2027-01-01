@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from attendees.occasions.models import Assembly, Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Folk, FolkAttendee, Relation
 from attendees.persons.services import FastOnboardService
-from attendees.users.models import User
+from attendees.users.models import Menu, MenuAuthGroup, User
 from attendees.whereabouts.models import Division, Organization
 
 
@@ -38,6 +38,13 @@ class TestFastOnboardAttendee:
             organization=self.org,
         )
         self.user.groups.add(self.coworker_group)
+        MenuAuthGroup.objects.create(
+            menu=Menu.objects.create(
+                organization=self.org, url_name="rosters_list_view", display_name="Rosters", html_type="a"
+            ),
+            auth_group=self.coworker_group,
+            write=True,
+        )
         self.client.force_login(self.user)
 
         self.kid_division = Division.objects.create(
@@ -841,8 +848,14 @@ class TestFastOnboardAttendee:
         assert bob_fa.role == self.relation_husband
         assert bob_fa.display_order == 1
 
-    def test_birthday_validation_future_and_invalid_year(self):
-        current_year = date.today().year
+    def test_birthday_validation_future_and_invalid_year(self, monkeypatch):
+        class MidYear(date):  # on December 31 the year has no future date left
+            @classmethod
+            def today(cls):
+                return cls(2026, 6, 15)
+
+        monkeypatch.setattr("attendees.persons.services.fast_onboard_service.date", MidYear)
+        current_year = MidYear.today().year
 
         # 1. Year in future
         payload = {
@@ -869,7 +882,7 @@ class TestFastOnboardAttendee:
         assert "1900 or later" in str(res.data)
 
         # 3. Future date within current year
-        tomorrow = date.today() + timedelta(days=1)
+        tomorrow = MidYear.today() + timedelta(days=1)
         payload["kid_data"]["birthday_year"] = tomorrow.year
         payload["kid_data"]["birthday_month"] = tomorrow.month
         payload["kid_data"]["birthday_day"] = tomorrow.day
@@ -1066,7 +1079,7 @@ class TestFastOnboardAttendee:
             assert res.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
             assert "application/json" in res.headers["content-type"]
             assert "Internal server error" in res.data["detail"]
-            assert "Database explosion!" in res.data["error"]
+            assert "Database explosion!" not in str(res.data)
 
     def test_fast_onboard_with_existing_attendee_id_updates_and_merges_contacts(self):
         # 1. Create an existing attendee with phone1

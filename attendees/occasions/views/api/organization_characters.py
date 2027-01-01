@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
 from django.utils.decorators import method_decorator
@@ -13,9 +11,9 @@ from attendees.persons.models import Utility
 
 
 @method_decorator([login_required], name="dispatch")
-class OrganizationCharactersViewSet(viewsets.ModelViewSet):
+class OrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows all Meet in current user's organization filtered by date to be viewed or edited.
+    API endpoint that allows all Meet in current user's organization filtered by date to be viewed.
     Todo 20210711 only coworkers/organizers can see all Characters, general users should only see what they attended
     # Todo 20210815 if limiting by meet's shown_audience, non-coworker assigned to non-public meets won't show
     """
@@ -71,7 +69,6 @@ class OrganizationCharactersViewSet(viewsets.ModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

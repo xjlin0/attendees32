@@ -1,5 +1,3 @@
-import time
-
 from django.conf import settings
 from django.core.exceptions import MultipleObjectsReturned, ObjectDoesNotExist
 from django.http import HttpResponseNotFound
@@ -23,7 +21,6 @@ def get_object_or_delayed_403(klass, *args, **kwargs):
     try:
         return queryset.get(*args, **kwargs)
     except ObjectDoesNotExist:
-        time.sleep(2)
         raise ObjectDoesNotExist
     except MultipleObjectsReturned:
         raise MultipleObjectsReturned

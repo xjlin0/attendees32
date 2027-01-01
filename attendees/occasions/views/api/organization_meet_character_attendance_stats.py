@@ -11,7 +11,7 @@ from attendees.occasions.services import AttendanceService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiOrganizationMeetCharacterAttendanceStatsViewSet(viewsets.ModelViewSet):
+class ApiOrganizationMeetCharacterAttendanceStatsViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint that allows Stats of Attendance to be returned, currently not support sorting
     and search only support attendee's names
@@ -40,10 +40,10 @@ class ApiOrganizationMeetCharacterAttendanceStatsViewSet(viewsets.ModelViewSet):
                     finish=self.request.query_params.get("finish"),
                     orderbys=orderby_list,
                     name_search=name_search,
+                    visible_to=self.request.user,
                 )  # The start/finish will filter on Gathering instead of Attendance!!
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Has your account assigned an organization?"
             )

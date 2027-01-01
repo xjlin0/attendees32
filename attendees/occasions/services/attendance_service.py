@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta
 
 import pytz
@@ -5,21 +6,25 @@ from django.conf import settings
 from django.db.models import F, Q, CharField, Value, When, Case, Count
 from django.db.models.functions import Concat, Trim
 from django.contrib.postgres.aggregates.general import StringAgg
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.utils import json
 from attendees.occasions.models import Attendance, Character, Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, Category, Utility
 from attendees.persons.services import AttendeeService
+from attendees.users.authorization.access import readable_meets_q, visible_attendees
+
+logger = logging.getLogger(__name__)
 
 
 class AttendanceService:
     @staticmethod
     def by_assembly_meets_characters_gathering_intervals(
-        assembly_slug, meet_slugs, gathering_start, gathering_finish, character_slugs
+        assembly, meet_slugs, gathering_start, gathering_finish, character_slugs
     ):
         return (
             Attendance.objects.select_related()
             .filter(
-                gathering__meet__assembly__slug=assembly_slug,
+                gathering__meet__assembly=assembly,
                 gathering__meet__slug__in=meet_slugs,
                 gathering__start__gte=gathering_start,
                 gathering__finish__lte=gathering_finish,
@@ -129,6 +134,27 @@ class AttendanceService:
         )
 
     @staticmethod
+    def visible_to_q(current_user):
+        """
+        Limits Attendances, listed, counted or fetched one by one, to those the user may see. Seeing everyone's
+        is per meet: the meet needs to name one of the user's groups in infos.allowed_groups.
+        """
+        if current_user.can_see_all_organizational_meets_attendees():
+            return readable_meets_q(current_user, "gathering__meet")
+        if not hasattr(current_user, 'attendee'):
+            return Q(pk__in=[])
+        return (
+            Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
+            | Q(attending__registration__registrant=current_user.attendee)
+        )
+
+    @staticmethod
+    def require_visible_attending(user, attending):
+        """Attendance can only be recorded of attendees the user may see."""
+        if attending and not visible_attendees(user).filter(pk=attending.attendee_id).exists():
+            raise PermissionDenied(detail="Not allowed to change attendances of that attendee")
+
+    @staticmethod
     def by_organization_meet_characters(current_user, meet_slugs, character_slugs, start, finish, gatherings, orderbys, attendee, photo_instead_of_gathering_assembly=False, search_value=None, search_expression=None, search_operation=None, filter=None):
         orderby_list = AttendanceService.orderby_parser(orderbys)
         extra_filters = Q(
@@ -142,10 +168,7 @@ class AttendanceService:
             extra_filters.add(Q(character__slug__in=character_slugs), Q.AND)
 
         # Todo 20220512 let scheduler see other attendings too?
-        if not current_user.can_see_all_organizational_meets_attendees():
-            extra_filters.add((Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
-                               |
-                               Q(attending__registration__registrant=current_user.attendee)), Q.AND)
+        extra_filters.add(AttendanceService.visible_to_q(current_user), Q.AND)
 
         if search_value and search_operation == 'contains' and search_expression == 'attending_label':  # only contains supported now
             extra_filters.add((Q(attending__registration__registrant__infos__icontains=search_value)
@@ -245,12 +268,15 @@ class AttendanceService:
         return Attendance.objects.annotate(**annotations).filter(extra_filters).order_by(*orderby_list)
 
     @staticmethod
-    def attendance_count(user_organization, meet_slugs, character_slugs, team_ids, category_ids, start, finish, orderbys, name_search=[[None]]):
+    def attendance_count(user_organization, meet_slugs, character_slugs, team_ids, category_ids, start, finish, orderbys, name_search=[[None]], visible_to=None):
         orderby_list = AttendanceService.orderby_parser(orderbys)
 
         filters = Q(gathering__meet__slug__in=meet_slugs).add(
             Q(gathering__meet__assembly__division__organization=user_organization), Q.AND).add(
             Q(category__in=category_ids), Q.AND)
+
+        if visible_to:  # a user, to only count the attendances they may see
+            filters &= AttendanceService.visible_to_q(visible_to)
 
         if name_search[-1][-1]:
             filters.add(Q(Q(attending__attendee__infos__names__original__icontains=name_search[-1][-1])
@@ -431,23 +457,28 @@ class AttendanceService:
 
         for orderby in orderbys:
             raw_sort = orderby.get("selector", "id")
-            field = (field_converter.get(raw_sort) if raw_sort in field_converter else raw_sort).replace(".", "__")
+            field = Utility.queryable_path(field_converter.get(raw_sort, raw_sort))
             direction = "-" if orderby.get("desc", False) else ""
             orderby_dict[direction + field] = True
 
         return orderby_dict.keys()
 
     @staticmethod
-    def create_or_update_attendance(user, data, context=None):
+    def create_or_update_attendance(user, data, context=None, only_visible=False):
         """
         Creates or updates an Attendance record.
         If gathering is missing or null, finds or creates the gathering first using GatheringService.
+        Every id in the data is looked up in the user's organization, whoever calls.
+        :param only_visible: whether the attendance and attendee also have to be among those the user may see. The
+                             server's own batches record everyone enrolled, whoever starts them.
         """
         from rest_framework import serializers
         from attendees.occasions.serializers import AttendanceEtcSerializer
         from attendees.occasions.services import GatheringService
 
         data_dict = data.copy() if hasattr(data, 'copy') else dict(data)
+        organization = user.organization
+        context = {**(context or {}), "organization": organization}
         gathering_id = data_dict.get('gathering')
 
         # Strict validation: gathering must be an integer ID, integer string, or null/empty
@@ -468,6 +499,7 @@ class AttendanceService:
                 from attendees.persons.models import AttendingMeet
                 attending_meet = AttendingMeet.objects.filter(
                     attending_id=data_dict.get('attending'),
+                    meet__assembly__division__organization=organization,
                     is_removed=False,
                 ).order_by('-finish').first()
                 if attending_meet:
@@ -475,18 +507,27 @@ class AttendanceService:
             start = data_dict.get('gathering_start') or data_dict.get('start')
             if not meet or not start:
                 raise serializers.ValidationError({"gathering": "Gathering ID or (meet and start time) is required."})
+            meet_lookup = {"pk": int(meet)} if str(meet).isdigit() else {"slug": meet}
+            meet_obj = Meet.objects.filter(assembly__division__organization=organization, **meet_lookup).first()
+            if not meet_obj:
+                raise serializers.ValidationError({"gathering": f"Meet not found for: {meet}"})
             try:
-                gathering_obj, _ = GatheringService.get_or_create_single_gathering(meet, start)
-            except Exception as e:
-                raise serializers.ValidationError({"gathering": str(e)})
+                gathering_obj, _ = GatheringService.get_or_create_single_gathering(meet_obj, start)
+            except Exception:
+                logger.exception("Cannot find or create the gathering of meet %s", meet_obj.pk)
+                raise serializers.ValidationError({"gathering": "No gathering can be made of this meet and start time."})
             gathering_id = gathering_obj.id
             data_dict['gathering'] = gathering_id
 
         # Check if attendance already exists for this attending and gathering
-        attendance_id = data_dict.get('id')
+        attendance_id = requested_id = data_dict.get('id')
         if gathering_id:
-            gathering_obj = Gathering.objects.filter(pk=gathering_id).select_related('meet').first()
-            if gathering_obj and gathering_obj.meet:
+            gathering_obj = Gathering.objects.filter(
+                pk=gathering_id, meet__assembly__division__organization=organization
+            ).select_related('meet').first()
+            if not gathering_obj:
+                raise serializers.ValidationError({"gathering": f"Gathering not found for: {gathering_id}"})
+            if gathering_obj.meet:
                 char_id = data_dict.get('character')
                 if char_id:
                     char_obj = Character.objects.filter(pk=char_id).first()
@@ -512,12 +553,20 @@ class AttendanceService:
                 data_dict['id'] = attendance_id
 
         if attendance_id:
-            instance = Attendance.objects.get(pk=attendance_id)
+            instance = Attendance.objects.filter(
+                AttendanceService.visible_to_q(user) if only_visible and requested_id else Q(),
+                pk=attendance_id,
+                gathering__meet__assembly__division__organization=organization,
+            ).first()
+            if not instance:
+                raise serializers.ValidationError({"id": f"Attendance not found for: {attendance_id}"})
             serializer = AttendanceEtcSerializer(instance, data=data_dict, partial=True, context=context)
         else:
             serializer = AttendanceEtcSerializer(data=data_dict, context=context)
 
         serializer.is_valid(raise_exception=True)
+        if only_visible:
+            AttendanceService.require_visible_attending(user, serializer.validated_data.get("attending"))
         attendance = serializer.save()
         AttendanceService.extend_attending_meet_if_needed(attendance)
         return attendance

@@ -290,6 +290,7 @@ class CoordinatesService:
                 return result(False, f"API Response: {reason_str}")
 
         except requests.RequestException as e:
-            msg = f"Request error: {e}"
-            logger.error(f"Error calling Google Maps API for Address {address_id}: {e}")
-            return result(False, msg)
+            answer = getattr(e, "response", None)  # not str(e), which has the url with the API key
+            reason = f"HTTP {answer.status_code}" if answer is not None else type(e).__name__
+            logger.error(f"Error calling Google Maps API for Address {address_id}: {reason}")
+            return result(False, f"Request error: {reason}")

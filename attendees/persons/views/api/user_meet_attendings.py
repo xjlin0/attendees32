@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -7,12 +5,13 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from attendees.persons.serializers import AttendingSerializer
 from attendees.persons.services import AttendingService
+from attendees.users.authorization.access import visible_attendees
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserMeetAttendingsViewSet(viewsets.ModelViewSet):
+class ApiUserMeetAttendingsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Attending to be viewed or edited.
+    API endpoint that allows Attending to be viewed.
     """
 
     serializer_class = AttendingSerializer
@@ -34,10 +33,9 @@ class ApiUserMeetAttendingsViewSet(viewsets.ModelViewSet):
                 meet_slugs=self.request.query_params.getlist("meets[]", []),
                 user_attended_gathering_ids=user_attended_gathering_ids,
                 user_organization_slug=current_user_organization.slug,
-            )  # didn't filter by registration start/finish within the selected time period
+            ).filter(attendee__in=visible_attendees(current_user))  # didn't filter by registration start/finish within the selected time period
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

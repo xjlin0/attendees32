@@ -19,8 +19,8 @@ class TestApiOrganizationMeetCharacterAttendancesViewSet:
         response = view.handle_exception(exc)
 
         assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-        assert response.data.get("detail") == "Internal server error: Field 'id' expected a number but got 'start_2026-10-25T10:00:00-07:00'."
-        assert response.data.get("error") == "Field 'id' expected a number but got 'start_2026-10-25T10:00:00-07:00'."
+        assert "Internal server error" in response.data["detail"]
+        assert "expected a number" not in str(response.data)
 
     def test_django_validation_error_returns_400_json_not_html(self):
         factory = APIRequestFactory()

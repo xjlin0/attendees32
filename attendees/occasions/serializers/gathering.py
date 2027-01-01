@@ -1,9 +1,12 @@
 from rest_framework import serializers
 
 from attendees.occasions.models import Gathering
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
-class GatheringSerializer(serializers.ModelSerializer):
+class GatheringSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {"meet": "assembly__division__organization"}
+
     site = serializers.CharField(read_only=True)
     gathering_label = serializers.CharField(read_only=True)
 

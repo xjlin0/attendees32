@@ -18,6 +18,7 @@ from django.contrib.contenttypes.models import ContentType
 
 # from schedule.models.events import EventRelation
 from partial_date import PartialDate
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 
 class PgHistoryPage:
@@ -653,6 +654,26 @@ class Utility:
             return data
 
     @staticmethod
+    def known_selector(selector, known):
+        """
+        A column chosen by the client to group by, whose values are sent back as they are: only one of the known ones.
+        """
+        if selector and str(selector).replace(".", "__") not in known:
+            raise ApiValidationError({"group": f"Grouping by '{selector}' is not supported."})
+        return selector
+
+    @staticmethod
+    def queryable_path(selector):
+        """
+        The lookup path of a column chosen by the client to sort, filter or search by. Relations lead from any record
+        to user accounts, and the order or number of rows would tell their password hashes, so never through these.
+        """
+        path = str(selector).replace(".", "__")
+        if {"user", "password"} & set(path.split("__")):
+            raise ApiValidationError({"selector": f"'{selector}' is not supported."})
+        return path
+
+    @staticmethod
     def group_count(group_column, counters):
         group_counts = []
         total_count = 0
@@ -660,6 +681,20 @@ class Utility:
             group_counts.append({'key': group.get(group_column), 'items': None, 'count': group.get('count')})
             total_count += group.get('count')
         return {'data': group_counts, 'totalCount': total_count}
+
+    @staticmethod
+    def printable(text):
+        """For terminals: line breaks and control sequences in what users typed are shown, not obeyed."""
+        return "".join(char if char.isprintable() else repr(char)[1:-1] for char in str(text))
+
+    @staticmethod
+    def bounded_int(value, default, lowest, highest):
+        """The number a client sent, kept between the bounds; the default when it isn't a number."""
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            number = default
+        return max(lowest, min(number, highest))
 
     @staticmethod
     def base64_file(data, name_with_ext=None):  # https://stackoverflow.com/a/54274739

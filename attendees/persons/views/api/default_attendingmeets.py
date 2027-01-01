@@ -18,7 +18,11 @@ class ApiDefaultAttendingmeetsViewSet(ModelViewSet):  # from GenericAPIView
 
     def put(self, request, *args, **kwargs):
         is_join = request.data.get('action') == 'join'
-        meet = get_object_or_404(Meet, slug=request.data.get("meet"))
+        meet = get_object_or_404(
+            Meet,
+            slug=request.data.get("meet"),
+            assembly__division__organization=request.user.organization,
+        )
         first_attending = Attending.objects.filter(
             attendee=request.META.get("HTTP_X_TARGET_ATTENDEE_ID"),
             price__isnull=True,

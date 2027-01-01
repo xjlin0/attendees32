@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -10,7 +8,7 @@ from attendees.occasions.services import CharacterService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationCharactersViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
     API endpoint that allows Character to be viewed.  All characters in the
     authenticated user (and kids/care receiver)'s attending meets will be shown.
@@ -38,7 +36,6 @@ class ApiFamilyOrganizationCharactersViewSet(viewsets.ModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

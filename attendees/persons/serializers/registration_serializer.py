@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
 from attendees.persons.models import Registration
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 
 
-class RegistrationSerializer(serializers.ModelSerializer):
+class RegistrationSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {
+        "assembly": "division__organization",
+        "registrant": "division__organization",
+    }
+
     class Meta:
         model = Registration
         fields = "__all__"

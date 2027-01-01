@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q, Value
 from django.db.models.functions import Concat
@@ -12,9 +10,9 @@ from attendees.occasions.serializers.assembly_serializer import AssemblySerializ
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Division to be viewed or edited.
+    API endpoint that allows Division to be viewed.
     """
 
     serializer_class = AssemblySerializer
@@ -36,7 +34,6 @@ class ApiUserAssemblyViewSet(viewsets.ModelViewSet):
             ).filter(extra_filter)
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Has your account assigned an organization?"
             )

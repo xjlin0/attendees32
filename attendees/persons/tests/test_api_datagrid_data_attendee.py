@@ -1,42 +1,39 @@
 import pytest
 from unittest.mock import patch, MagicMock
 
+from attendees.persons.models import Attendee
 from attendees.persons.views.api.datagrid_data_attendee import ApiDatagridDataAttendeeViewSet
 
 
 class TestApiDatagridDataAttendeeViewSet:
-    @patch('attendees.persons.views.api.datagrid_data_attendee.Attendee.all_objects.annotate')
-    def test_get_queryset_with_pk(self, mock_annotate):
+    @patch('attendees.persons.views.api.datagrid_data_attendee.visible_attendees')
+    def test_get_queryset_with_pk(self, mock_visible):
         view = ApiDatagridDataAttendeeViewSet()
         view.request = MagicMock()
         view.kwargs = {"pk": "1"}
         view.request.query_params = {}
         
-        mock_qs = MagicMock()
-        mock_annotate.return_value.filter.return_value = mock_qs
         
         view.get_queryset()
         
-        mock_annotate.assert_called_once()
-        mock_qs.filter.assert_called_once()
+        mock_visible.assert_called_once_with(view.request.user, Attendee.all_objects)
+        mock_visible.return_value.annotate.return_value.filter.assert_called_once_with(pk="1")
 
-    @patch('attendees.persons.views.api.datagrid_data_attendee.Attendee.objects.filter')
-    def test_get_queryset_with_term(self, mock_filter):
+    @patch('attendees.persons.views.api.datagrid_data_attendee.visible_attendees')
+    def test_get_queryset_with_term(self, mock_visible):
         view = ApiDatagridDataAttendeeViewSet()
         view.request = MagicMock()
         view.kwargs = {}
         view.request.query_params = {"searchValue": "term"}
         
-        mock_qs = MagicMock()
-        mock_filter.return_value = mock_qs
         
         view.get_queryset()
         
-        mock_filter.assert_called_once()
-        mock_qs.filter.assert_called_once()
+        mock_visible.assert_called_once_with(view.request.user)
+        mock_visible.return_value.filter.assert_called_once_with(infos__icontains="term")
 
-    @patch('attendees.persons.views.api.datagrid_data_attendee.Attendee.objects.order_by')
-    def test_get_queryset_without_pk_or_term(self, mock_order_by):
+    @patch('attendees.persons.views.api.datagrid_data_attendee.visible_attendees')
+    def test_get_queryset_without_pk_or_term(self, mock_visible):
         view = ApiDatagridDataAttendeeViewSet()
         view.request = MagicMock()
         view.kwargs = {}
@@ -44,8 +41,7 @@ class TestApiDatagridDataAttendeeViewSet:
 
         view.get_queryset()  # used to raise UnboundLocalError
 
-        mock_order_by.assert_called_once_with("id")
-        mock_order_by.return_value.filter.assert_called_once()
+        mock_visible.return_value.order_by.assert_called_once_with("id")
 
     @patch('attendees.persons.views.api.datagrid_data_attendee.Meet.objects.filter')
     @patch('attendees.persons.views.api.datagrid_data_attendee.Folk.objects.create')

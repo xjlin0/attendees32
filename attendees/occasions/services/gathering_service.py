@@ -9,7 +9,8 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.utils import json
 
 from attendees.occasions.models import Gathering, Meet
-from attendees.persons.models import Attendee
+from attendees.persons.models import Attendee, Utility
+from attendees.users.authorization.access import readable_meets_q
 from attendees.whereabouts.models import Room, Suite, Property, Campus, Division, Organization
 
 
@@ -25,10 +26,10 @@ class GatheringService:
     }
 
     @staticmethod
-    def by_assembly_meets(assembly_slug, meet_slugs):
+    def by_assembly_meets(assembly, meet_slugs):
         return Gathering.objects.filter(
             meet__slug__in=meet_slugs,
-            meet__assembly__slug=assembly_slug,
+            meet__assembly=assembly,
         ).order_by(
             "meet",
             "-start",
@@ -57,16 +58,28 @@ class GatheringService:
         )  # another way is to get assemblys from registration, but it relies on attendingmeet validations
 
     @staticmethod
+    def visible_to_q(current_user):
+        """
+        Limits Gatherings, listed, counted or fetched one by one, to those the user may see. Seeing everyone's
+        is per meet: the meet needs to name one of the user's groups in infos.allowed_groups.
+        """
+        if current_user.can_see_all_organizational_meets_attendees():
+            return readable_meets_q(current_user, "meet")
+        if not hasattr(current_user, 'attendee'):
+            return Q(pk__in=[])
+        return (
+            Q(attendings__attendee__in=current_user.attendee.scheduling_attendees())
+            | Q(attendings__registration__registrant=current_user.attendee)
+        )
+
+    @staticmethod
     def by_organization_meets(current_user, meet_slugs, start, finish, orderbys, filter, search_value, search_expression=None, search_operation=None,):
         orderby_list = GatheringService.orderby_parser(orderbys)
         extra_filters = Q(
             meet__assembly__division__organization__slug=current_user.organization.slug
         ).add(Q(meet__slug__in=meet_slugs), Q.AND)
         # Todo 20220512 let scheduler see other attendings too?
-        if not current_user.can_see_all_organizational_meets_attendees():
-            extra_filters.add((Q(attendings__attendee__in=current_user.attendee.scheduling_attendees())
-                               |
-                               Q(attendings__registration__registrant=current_user.attendee)), Q.AND)
+        extra_filters.add(GatheringService.visible_to_q(current_user), Q.AND)
 
         if search_value and search_operation == 'contains' and search_expression in ['display_name', 'gathering_label']:  # for searching in drop down of popup editor
             extra_filters.add((Q(display_name__icontains=search_value)
@@ -230,7 +243,7 @@ class GatheringService:
         )  # sort attendingmeets is [{"selector":"<<dataField value in DataGrid>>","desc":false}]
 
         for orderby_dict in orderbys:
-            field = orderby_dict.get("selector", "id").replace(".", "__")
+            field = Utility.queryable_path(orderby_dict.get("selector", "id"))
             direction = "-" if orderby_dict.get("desc", False) else ""
             if field == "site":
                 site_columns = [

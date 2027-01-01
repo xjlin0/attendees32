@@ -1,12 +1,13 @@
 from attendees.occasions.models import Team, Gathering
+from attendees.persons.models import Utility
 
 
 class TeamService:
     @staticmethod
-    def by_assembly_meets(assembly_slug, meet_slugs):
+    def by_assembly_meets(assembly, meet_slugs):
         return Team.objects.filter(
             meet__slug__in=meet_slugs,
-            meet__assembly__slug=assembly_slug,
+            meet__assembly=assembly,
         ).order_by(
             "display_order",
         )
@@ -21,7 +22,7 @@ class TeamService:
             filters['pk'] = pk
         else:
             if search_value and search_operation == 'contains':  # only contains supported now
-                filters[f'{search_expression}__icontains'] = search_value
+                filters[f'{Utility.queryable_path(search_expression)}__icontains'] = search_value
 
             if gathering:
                 filters['meet'] = Gathering.objects.get(pk=gathering).meet

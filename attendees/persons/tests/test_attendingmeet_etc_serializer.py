@@ -1,4 +1,5 @@
 import pytest
+from rest_framework.exceptions import ValidationError
 from unittest.mock import patch, MagicMock
 from attendees.persons.serializers.attendingmeet_etc_serializer import AttendingMeetEtcSerializer
 
@@ -6,17 +7,27 @@ from attendees.persons.serializers.attendingmeet_etc_serializer import Attending
 class TestAttendingMeetEtcSerializer:
     @patch('attendees.persons.serializers.attendingmeet_etc_serializer.AttendingMeet')
     def test_create(self, mock_attending_meet):
-        mock_attending_meet.objects.update_or_create.return_value = (MagicMock(id=1), True)
+        mock_attending_meet._base_manager.filter.return_value.exists.return_value = False
         
         serializer = AttendingMeetEtcSerializer()
         serializer._kwargs = {"data": {"id": 1}}
         
         result = serializer.create({"start": "2021-01-01"})
         
-        mock_attending_meet.objects.update_or_create.assert_called_once_with(
-            id=1,
-            defaults={"start": "2021-01-01"}
-        )
+        mock_attending_meet.objects.create.assert_called_once_with(start="2021-01-01")
+        assert result == mock_attending_meet.objects.create.return_value
+
+    @patch('attendees.persons.serializers.attendingmeet_etc_serializer.AttendingMeet')
+    def test_create_does_not_overwrite_the_row_of_a_taken_id(self, mock_attending_meet):
+        mock_attending_meet._base_manager.filter.return_value.exists.return_value = True
+
+        serializer = AttendingMeetEtcSerializer()
+        serializer._kwargs = {"data": {"id": 1}}
+
+        with pytest.raises(ValidationError):
+            serializer.create({"start": "2021-01-01"})
+
+        mock_attending_meet.objects.create.assert_not_called()
 
     def test_update(self):
         instance = MagicMock()

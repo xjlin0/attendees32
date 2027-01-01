@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from attendees.occasions.serializers import RosterResponseSerializer
 from attendees.occasions.services import GatheringService, RosterService
 from attendees.persons.models import Utility
+from attendees.users.authorization.access import readable_meets_q
 
 
 @method_decorator([login_required], name="dispatch")
@@ -58,6 +59,12 @@ class ApiOrganizationMeetRostersViewSet(viewsets.ViewSet):
 
         if not meet_slugs or not start or not finish:
             return Response({"error": "meets[], start, and finish are required"}, status=400)
+
+        if request.user.can_see_all_organizational_meets_attendees():  # everyone's, of the meets of the user's groups
+            meet_slugs = list(
+                RosterService.organization_meets(current_user_organization, meet_slugs)
+                .filter(readable_meets_q(request.user)).values_list("slug", flat=True)
+            )
 
         # Pagination
         try:

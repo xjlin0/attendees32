@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework import viewsets
@@ -12,9 +10,9 @@ from attendees.persons.models import Utility, Attending
 from attendees.persons.serializers.attending_minimal_serializer import AttendingMinimalSerializer
 
 
-class ApiOrganizationMeetCharacterAttendingsViewSetForAttendance(LoginRequiredMixin, viewsets.ModelViewSet):
+class ApiOrganizationMeetCharacterAttendingsViewSetForAttendance(LoginRequiredMixin, viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     Todo 20220514: replace LoginRequiredMixin with SpyGuard and needed seeds json
     Todo 20220514: make API returns only current users attendinmeets if not admin
     """
@@ -69,7 +67,6 @@ class ApiOrganizationMeetCharacterAttendingsViewSetForAttendance(LoginRequiredMi
                 return Attending.objects.filter(filters).order_by('attendee__last_name')
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

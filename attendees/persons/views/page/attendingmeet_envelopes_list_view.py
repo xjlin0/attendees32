@@ -1,10 +1,10 @@
-from time import sleep
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views.generic import ListView
 
+from attendees.persons.models import Utility
 from attendees.persons.services import FolkService
 from attendees.users.authorization import RouteGuard
 
@@ -32,7 +32,7 @@ class AttendingmeetEnvelopesListView(RouteGuard, ListView):
             'sender_outer_width': self.request.GET.get('senderOuterWidth', '19rem'),
             'meet_slug': self.request.GET.get('meet', ''),
             'families': families,
-            'newLines': range(int(self.request.GET.get('newLines', '2') or '0')),
+            'newLines': range(Utility.bounded_int(self.request.GET.get('newLines', '2') or '0', 2, 0, 50)),
             'attendee_url': '/persons/attendee/',
         })
         return context
@@ -41,7 +41,6 @@ class AttendingmeetEnvelopesListView(RouteGuard, ListView):
         if self.request.user.privileged():  # data_admins and counselor
             return render(self.request, self.get_template_names()[0], context)
         else:
-            sleep(2)
             return HttpResponse(
                 "Based on your organization's settings, you do not have permissions to visit this!",
                 status=403,

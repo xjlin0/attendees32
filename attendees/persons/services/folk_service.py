@@ -11,6 +11,13 @@ from attendees.whereabouts.services import PlaceService
 
 class FolkService:
     @staticmethod
+    def current_places():
+        """The places not moved out of, to print addresses from."""
+        return Place.objects.filter(
+            Q(finish__isnull=True) | Q(finish__gte=Utility.now_with_timezone().date()), is_removed=False,
+        ).select_related('address__locality__state')
+
+    @staticmethod
     def families_in_directory(directory_meet_id, member_meet_id, row_limit=26, targeting_attendee_id=None, divisions=[]):
         """
         It generates data for printing/previewing single or participating families in chosen divisions.
@@ -73,7 +80,7 @@ class FolkService:
                 Prefetch('folkattendee_set', queryset=listed_members, to_attr='directory_members'),
                 Prefetch(
                     'places',  # in the places' own order (by display_order): the first is the family's address
-                    queryset=Place.objects.select_related('address__locality__state'),
+                    queryset=FolkService.current_places(),
                     to_attr='directory_places',
                 ),
             )
@@ -183,6 +190,7 @@ class FolkService:
                 attendings__attendingmeet__meet=meet,
                 attendings__attendingmeet__finish__gte=Utility.now_with_timezone(),
                 folks=OuterRef('pk'),
+                division__organization=user_organization,
                 deathday=None,
                 is_removed=False,
             ).order_by('folkattendee__display_order')
@@ -204,6 +212,7 @@ class FolkService:
                 is_removed=False,
                 attendees__in=Attendee.objects.filter(
                     division__slug__in=division_slugs,
+                    division__organization=user_organization,
                     attendings__in=meets_attendings,
                     deathday=None,
                     is_removed=False,
@@ -213,6 +222,7 @@ class FolkService:
             folk_attendees = FolkAttendee.objects.filter(
                 is_removed=False,
                 attendee__division__slug__in=division_slugs,
+                attendee__division__organization=user_organization,
                 attendee__deathday__isnull=True,
                 attendee__attendings__in=meets_attendings,
                 attendee__is_removed=False,
@@ -313,6 +323,7 @@ class FolkService:
                 attendings__attendingmeet__meet=meet,
                 attendings__attendingmeet__finish__gte=Utility.now_with_timezone(),
                 folks=OuterRef('pk'),
+                division__organization=user_organization,
                 is_removed=False,
                 deathday=None,
             ).order_by('folkattendee__display_order')
@@ -326,7 +337,7 @@ class FolkService:
             ).prefetch_related(
                 'folkattendee_set',
                 'attendees',
-                Prefetch('places', queryset=Place.objects.select_related('address__locality__state')),
+                Prefetch('places', queryset=FolkService.current_places()),
             ).annotate(
                 householder_last_name=Subquery(attendee_subquery.values_list('last_name')[:1]),
                 householder_first_name=Subquery(attendee_subquery.values_list('first_name')[:1]),
@@ -338,6 +349,7 @@ class FolkService:
                 is_removed=False,
                 attendees__in=Attendee.objects.filter(
                     division__slug__in=division_slugs,
+                    division__organization=user_organization,
                     attendings__in=meets_attendings,
                     deathday=None,
                     is_removed=False,
@@ -347,6 +359,7 @@ class FolkService:
             folk_attendees = FolkAttendee.objects.filter(
                 is_removed=False,
                 attendee__division__slug__in=division_slugs,
+                attendee__division__organization=user_organization,
                 attendee__deathday__isnull=True,
                 attendee__attendings__in=meets_attendings,
                 attendee__is_removed=False,

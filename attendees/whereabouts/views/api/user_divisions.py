@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -11,9 +9,9 @@ from attendees.whereabouts.services import DivisionService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserDivisionViewSet(viewsets.ModelViewSet):
+class ApiUserDivisionViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Division to be viewed or edited.
+    API endpoint that allows Division to be viewed.
     """
 
     serializer_class = DivisionSerializer
@@ -31,7 +29,6 @@ class ApiUserDivisionViewSet(viewsets.ModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

@@ -8,9 +8,9 @@ from attendees.persons.serializers import RelationSerializer
 from attendees.persons.services import AttendeeService
 
 
-class ApiAllRelationsViewsSet(viewsets.ModelViewSet):
+class ApiAllRelationsViewsSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Relation(Role) to be viewed or edited. It's public and not org limited.
+    API endpoint that allows Relation(Role) to be viewed. It's public and not org limited.
     Note: 0 (hidden, by server) and 38(passenger, by UI) are not exposed to avoid duplicating relationships
     """
 
@@ -37,10 +37,7 @@ class ApiAllRelationsViewsSet(viewsets.ModelViewSet):
                 if relative_json in [True, False]:
                     init_query.add(Q(relative=json.loads(relative)), Q.AND)
 
-            final_query = init_query.add(
-                AttendeeService.filter_parser(filters_list, None, self.request.user),
-                Q.AND,
-            )
+            final_query = init_query & AttendeeService.filter_parser(filters_list, None, self.request.user)
             return Relation.objects.filter(final_query).exclude(pk=0).order_by("display_order")  # pk 0 is for code use
 
 

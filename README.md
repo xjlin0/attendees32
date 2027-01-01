@@ -558,7 +558,7 @@ docker compose -f local.yml run --rm django python manage.py loaddata fixtures/c
 docker compose -f local.yml restart django
 C_PASSWORD=your_password_for_superuser_in_seed timeout 300 npx playwright test --project=ci-seed --workers=1
 ```
-Please also define the repository secret `C_PASSWORD` in Github for running e2e in CI/CD, you can also define your password by:
+CI/CD makes a throwaway password for every run, so no repository secret is needed. Locally, define your password by:
 ```
 docker compose -f local.yml run --rm django python manage.py shell -c \
 "from attendees.users.models import User; u = User.objects.get(username='jack'); u.set_password('any_password'); u.save()"

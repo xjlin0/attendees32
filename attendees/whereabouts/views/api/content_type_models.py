@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.exceptions import AuthenticationFailed
@@ -31,7 +29,6 @@ class ApiContentTypeListAPIView(LoginRequiredMixin, ListAPIView):
                     [query],
                 )
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

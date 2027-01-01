@@ -73,6 +73,18 @@ class AttendingMeetService:
         return attendee_to_attendingmeets
 
     @staticmethod
+    def visible_to_q(current_user):
+        """Limits AttendingMeets, listed, counted or fetched one by one, to those the user may see."""
+        if current_user.can_see_all_organizational_meets_attendees():
+            return Q()
+        if not hasattr(current_user, 'attendee'):
+            return Q(pk__in=[])
+        return (
+            Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
+            | Q(attending__registration__registrant=current_user.attendee)
+        )
+
+    @staticmethod
     def by_organization_meet_characters(current_user, meet_slugs, character_slugs, start, finish, orderbys, search_value=None, search_expression=None, search_operation=None, filter=None):
         orderby_list = AttendingMeetService.orderby_parser(orderbys)
         extra_filters = Q(
@@ -82,10 +94,7 @@ class AttendingMeetService:
         if not hasattr(current_user, 'attendee'):
             return []
 
-        if not current_user.can_see_all_organizational_meets_attendees():
-            extra_filters.add((Q(attending__attendee__in=current_user.attendee.scheduling_attendees())
-                               |
-                               Q(attending__registration__registrant=current_user.attendee)), Q.AND)
+        extra_filters.add(AttendingMeetService.visible_to_q(current_user), Q.AND)
 
         if search_value and search_operation == 'contains' and search_expression == 'attending_label':  # for searching in drop down of popup editor
             extra_filters.add((Q(attending__registration__registrant__infos__icontains=search_value)
@@ -149,7 +158,7 @@ class AttendingMeetService:
 
         for orderby_dict in orderbys:
             raw_sort = orderby_dict.get("selector", "attending")
-            field = (field_converter.get(raw_sort) if raw_sort in field_converter else raw_sort).replace(".", "__")
+            field = Utility.queryable_path(field_converter.get(raw_sort, raw_sort))
             direction = "-" if orderby_dict.get("desc", False) else ""
             orderby_list.append(direction + field)
 

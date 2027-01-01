@@ -1,4 +1,3 @@
-import time
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
@@ -6,6 +5,7 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.exceptions import PermissionDenied
 
 from attendees.persons.models import Attendee
+from attendees.users.authorization.access import visible_places
 from attendees.whereabouts.models import Place
 from attendees.whereabouts.serializers import PlaceSerializer
 from attendees.whereabouts.services.coordinates_service import CoordinatesService
@@ -22,19 +22,12 @@ class ApiDatagridDataPlaceViewSet(
 
     def retrieve(self, request, *args, **kwargs):
         place_id = self.kwargs.get("pk")
-        place = Place.objects.filter(
-            pk=place_id, organization=request.user.organization
-        ).first()
+        place = visible_places(request.user).filter(pk=place_id).first()
         serializer = PlaceSerializer(place)
         return Response(serializer.data)
 
-    def get_queryset(
-        self,
-    ):  # Todo: check if current user are allowed to query this attendee's contact
-        querying_place_id = self.kwargs.get("pk")
-        return Place.objects.filter(
-            pk=querying_place_id, organization=self.request.user.organization
-        )
+    def get_queryset(self):  # the attendee in the header tells nothing about whose place the url names
+        return visible_places(self.request.user).filter(pk=self.kwargs.get("pk"))
 
     def update(self, request, *args, **kwargs):
         self._geocoding_notice = None
@@ -64,7 +57,6 @@ class ApiDatagridDataPlaceViewSet(
             if instance.subject != target_attendee:
                 target_attendee.save(update_fields=['modified'])
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to update {Place.__name__}"
             )
@@ -83,7 +75,6 @@ class ApiDatagridDataPlaceViewSet(
             if instance.subject != target_attendee:
                 target_attendee.save(update_fields=['modified'])
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to create {Place.__name__}"
             )
@@ -99,7 +90,6 @@ class ApiDatagridDataPlaceViewSet(
             if subject != target_attendee:
                 target_attendee.save(update_fields=['modified'])
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {Place.__name__}"
             )

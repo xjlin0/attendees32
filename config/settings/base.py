@@ -63,7 +63,7 @@ DJANGO_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
-    "django.contrib.admin",
+    "attendees.users.admin_apps.AttendeesAdminConfig",  # django.contrib.admin, with DJANGO_MFA_ENFORCED
     "django.forms",
 ]
 THIRD_PARTY_APPS = [
@@ -146,6 +146,7 @@ AUTH_PASSWORD_VALIDATORS = [
 MIDDLEWARE = [
     "attendees.middleware.XForwardedForMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "attendees.middleware.ContentSecurityPolicyMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "attendees.middleware.Early404Middleware",

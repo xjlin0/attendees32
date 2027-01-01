@@ -3,7 +3,8 @@ from django.contrib import messages
 from django.contrib import admin
 from django.db import models
 
-from django_celery_beat.models import CrontabSchedule
+from django_celery_beat.admin import PeriodicTaskAdmin
+from django_celery_beat.models import CrontabSchedule, PeriodicTask
 from django_json_widget.widgets import JSONEditorWidget
 from schedule.admin import CalendarAdmin, CalendarRelationAdmin, EventAdmin, EventRelationAdmin, RuleAdmin
 from schedule.models import Calendar, CalendarRelation, Event, EventRelation, Rule
@@ -33,6 +34,32 @@ class CrontabScheduleAdmin(PgHistoryPage, admin.ModelAdmin):
 # @admin.register(PeriodicTask)       # Somehow Admin UI shows no history
 # class PeriodicTaskAdmin(PgHistoryPage, PeriodicTaskAdmin):
 #     pass  # to make original model admin shows PgHistoryPage
+
+
+admin.site.unregister(PeriodicTask)
+@admin.register(PeriodicTask)
+class SuperuserPeriodicTaskAdmin(PeriodicTaskAdmin):
+    """
+    Periodic tasks run for whichever organization their arguments name, with nobody's permissions, so only those who
+    may manage every organization can schedule them.
+    """
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_run_permission(self, request):
+        return self.has_module_permission(request)
 
 
 admin.site.unregister(Calendar)

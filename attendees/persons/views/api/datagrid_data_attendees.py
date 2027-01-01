@@ -3,16 +3,16 @@ import json
 from django.contrib.auth.decorators import login_required
 from django.db.models import QuerySet
 from django.utils.decorators import method_decorator
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.persons.serializers import AttendeeMinimalSerializer
 from attendees.persons.services import AttendeeService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiDatagridDataAttendeesViewSet(ModelViewSet):  # from GenericAPIView
+class ApiDatagridDataAttendeesViewSet(ReadOnlyModelViewSet):  # from GenericAPIView
     """
-    API endpoint that allows Attending to be viewed or edited.
+    API endpoint that allows Attending to be viewed.
     """
 
     serializer_class = AttendeeMinimalSerializer

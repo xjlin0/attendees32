@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -7,25 +5,28 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from attendees.persons.serializers import AttendeeSerializer
 from attendees.persons.services import AttendeeService
+from attendees.users.authorization.access import assembly_of_division, visible_attendees
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiAssemblyMeetAttendeesSet(viewsets.ModelViewSet):
+class ApiAssemblyMeetAttendeesSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     """
 
     serializer_class = AttendeeSerializer
 
     def get_queryset(self):
-        if self.request.user.belongs_to_divisions_of([self.kwargs["division_slug"]]):
+        assembly = assembly_of_division(
+            self.request.user, self.kwargs["division_slug"], self.kwargs["assembly_slug"]
+        )
+        if assembly:
             return AttendeeService.by_assembly_meets(
-                assembly_slug=self.kwargs["assembly_slug"],
+                assembly=assembly,
                 meet_slugs=self.request.query_params.getlist("meets[]", []),
-            )
+            ).filter(pk__in=visible_attendees(self.request.user))  # with contacts
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

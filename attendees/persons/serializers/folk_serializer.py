@@ -1,6 +1,10 @@
+from uuid import UUID
+
+from django.db import transaction
 from rest_framework import serializers
 
 from attendees.persons.models import Attendee, Folk, FolkAttendee, Relation, Utility
+from attendees.utils.organization_scoped import OrganizationScopedRelationsMixin
 from attendees.whereabouts.serializers import PlaceSerializer
 from attendees.whereabouts.serializers.place_serializer import PLACE_OWNERS_CACHE, owner_key, place_owners
 
@@ -21,7 +25,9 @@ class FolkListSerializer(serializers.ListSerializer):
         return super().to_representation(items)
 
 
-class FolkSerializer(serializers.ModelSerializer):
+class FolkSerializer(OrganizationScopedRelationsMixin, serializers.ModelSerializer):
+    organization_scopes = {"division": "organization"}
+
     places = PlaceSerializer(many=True, read_only=True)
 
     class Meta:
@@ -67,32 +73,48 @@ class FolkSerializer(serializers.ModelSerializer):
 
         return super().to_representation(instance)
 
+    def _members(self, attendee_ids):
+        """The attendees of the ids sent, all of them in the requester's organization and visible to the requester."""
+        from attendees.users.authorization.access import visible_attendees  # it imports the models of every app
+
+        limited, organization = self.scoping_organization()
+        user = getattr(self.context.get("request"), "user", None)
+        if user is not None:
+            attendees = visible_attendees(user)
+        else:
+            attendees = Attendee.objects.filter(division__organization=organization) if limited else Attendee.objects
+        try:
+            wanted = {str(UUID(str(attendee_id))) for attendee_id in attendee_ids}
+        except ValueError:
+            raise serializers.ValidationError({"attendees": "Not a list of attendee ids."})
+        members = list(attendees.filter(pk__in=wanted))
+        if len(members) != len(wanted):
+            raise serializers.ValidationError({"attendees": "Some attendees do not exist."})
+        return members
+
     def create(self, validated_data):
         """
-        Create or update `Family` instance, given the validated data.
+        Create `Family` instance with its first members, given the validated data.
         """
         raw_data = self._kwargs.get("data", {})
+        attendee_ids = raw_data.getlist("attendees") if hasattr(raw_data, "getlist") else raw_data.get("attendees") or []
         family_id = raw_data.get("id")
+        self.refuse_taken_id(Folk, family_id)
+        members = self._members(attendee_ids)
+        if family_id:
+            validated_data["id"] = family_id
 
-        folk, folk_created = Folk.objects.update_or_create(
-            id=family_id,
-            defaults=validated_data,
-        )
-
-        if folk_created:
-            for attendee_id in raw_data.get("attendees", []):
-                unspecified_role = Relation.objects.filter(title="unspecified").first
-                attendee = Attendee.objects.get(pk=attendee_id)
-                FolkAttendee.objects.update_or_create(
-                    attendee=attendee,
-                    folk=folk,
-                    defaults={
-                        "attendee": attendee,
-                        "folk": folk,
-                        "role": unspecified_role,
-                        "start": Utility.now_with_timezone(),
-                    },
-                )
+        with transaction.atomic():
+            folk = Folk.objects.create(**validated_data)
+            if members:
+                unspecified_role = Relation.objects.get(title="unspecified")
+                for attendee in members:
+                    FolkAttendee.objects.create(
+                        attendee=attendee,
+                        folk=folk,
+                        role=unspecified_role,
+                        start=Utility.now_with_timezone(),
+                    )
 
         return folk
 

@@ -83,7 +83,7 @@ services:
     image: attendees_production_flower
     container_name: flower
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"  # plain HTTP, reach it by SSH tunnel or a TLS proxy
     command: /start-flower
 
 #  awscli:

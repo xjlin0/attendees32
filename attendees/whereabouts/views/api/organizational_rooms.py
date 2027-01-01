@@ -1,16 +1,14 @@
-import time
-
 from django.contrib.auth.mixins import LoginRequiredMixin
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.whereabouts.models import Room
 from attendees.whereabouts.serializers import RoomSerializer
 
 
-class ApiOrganizationalRoomViewSet(LoginRequiredMixin, ModelViewSet):
+class ApiOrganizationalRoomViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
     """
-    API endpoint that allows Suite to be viewed or edited.
+    API endpoint that allows Suite to be viewed.
     """
 
     serializer_class = RoomSerializer
@@ -40,7 +38,6 @@ class ApiOrganizationalRoomViewSet(LoginRequiredMixin, ModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

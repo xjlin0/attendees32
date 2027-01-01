@@ -102,11 +102,9 @@ def test_get_queryset_without_pk_with_search(mock_attending, view):
     mock_attending.objects.filter.return_value.order_by.assert_called_once_with("attendee__last_name")
     assert qs == mock_attending.objects.filter.return_value.order_by.return_value
 
-@patch("attendees.persons.views.api.organization_meet_character_attendings_for_attendance.time.sleep")
-def test_get_queryset_no_organization(mock_sleep, view, mock_user):
+def test_get_queryset_no_organization(view, mock_user):
     mock_user.organization = None
     
     with pytest.raises(AuthenticationFailed):
         view.get_queryset()
         
-    mock_sleep.assert_called_once_with(2)

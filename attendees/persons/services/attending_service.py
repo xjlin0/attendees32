@@ -73,9 +73,9 @@ class AttendingService:
         )  # Todo: filter by start/finish within the selected time period.
 
     @staticmethod
-    def by_assembly_meet_characters(assembly_slug, meet_slugs, character_slugs):
+    def by_assembly_meet_characters(assembly, meet_slugs, character_slugs):
         """
-        :param assembly_slug:
+        :param assembly: Assembly, already checked to be of the user's organization
         :param meet_slugs:
         :param character_slugs:
         :return:
@@ -86,7 +86,7 @@ class AttendingService:
             .filter(
                 meets__slug__in=meet_slugs,
                 attendingmeet__character__slug__in=character_slugs,
-                meets__assembly__slug=assembly_slug,
+                meets__assembly=assembly,
             )
             .distinct()
         )

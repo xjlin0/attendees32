@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
@@ -10,9 +8,9 @@ from attendees.occasions.services import GatheringService
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiFamilyOrganizationGatheringsViewSet(viewsets.ModelViewSet):
+class ApiFamilyOrganizationGatheringsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Team to be viewed or edited.
+    API endpoint that allows Team to be viewed.
     """
 
     serializer_class = GatheringSerializer
@@ -35,7 +33,6 @@ class ApiFamilyOrganizationGatheringsViewSet(viewsets.ModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization?"
             )

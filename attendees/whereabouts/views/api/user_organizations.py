@@ -1,5 +1,3 @@
-import time
-
 from rest_framework import viewsets
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -23,7 +21,6 @@ class ApiUserOrganizationViewSet(viewsets.ReadOnlyModelViewSet):
             return Organization.objects.filter(pk=self.request.user.organization.id)
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

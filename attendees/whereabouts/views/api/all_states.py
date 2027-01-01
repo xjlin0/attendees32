@@ -1,17 +1,15 @@
-import time
-
 from address.models import State
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.whereabouts.serializers import StateSerializer
 
 
-class ApiAllStateViewSet(LoginRequiredMixin, ModelViewSet):
+class ApiAllStateViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
     """
-    API endpoint that allows Place to be viewed or edited.
+    API endpoint that allows Place to be viewed.
     """
 
     serializer_class = StateSerializer
@@ -37,7 +35,6 @@ class ApiAllStateViewSet(LoginRequiredMixin, ModelViewSet):
                 )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have your account assigned an organization?"
             )

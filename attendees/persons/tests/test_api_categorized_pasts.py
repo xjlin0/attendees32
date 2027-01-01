@@ -25,8 +25,7 @@ class TestApiCategorizedPastsViewSet:
         mock_target_attendee.pasts.filter.assert_called()
 
     @patch('attendees.persons.views.api.categorized_pasts.MenuAuthGroup.objects.filter')
-    @patch('attendees.persons.views.api.categorized_pasts.time.sleep')
-    def test_get_queryset_permission_denied(self, mock_sleep, mock_menu_filter):
+    def test_get_queryset_permission_denied(self, mock_menu_filter):
         view = ApiCategorizedPastsViewSet()
         view.request = MagicMock()
         view.kwargs = {"pk": "1"}
@@ -36,8 +35,7 @@ class TestApiCategorizedPastsViewSet:
         with pytest.raises(PermissionDenied):
             view.get_queryset()
 
-    @patch('attendees.persons.views.api.categorized_pasts.time.sleep')
-    def test_perform_destroy_permission_denied(self, mock_sleep):
+    def test_perform_destroy_permission_denied(self):
         view = ApiCategorizedPastsViewSet()
         view.request = MagicMock()
         view.request.user.privileged_to_edit.return_value = False

@@ -20,14 +20,14 @@ def mock_request(mock_user):
 class TestApiDatagridDataPlaceViewSet:
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.PlaceSerializer')
-    @patch('attendees.whereabouts.views.api.datagrid_data_place.Place')
+    @patch('attendees.whereabouts.views.api.datagrid_data_place.visible_places')
     @patch('attendees.whereabouts.views.api.datagrid_data_place.Response')
     def test_retrieve(self, mock_response, mock_place, mock_serializer, mock_request):
         view = ApiDatagridDataPlaceViewSet()
         view.kwargs = {"pk": 1}
         
         mock_place_instance = MagicMock()
-        mock_place.objects.filter.return_value.first.return_value = mock_place_instance
+        mock_place.return_value.filter.return_value.first.return_value = mock_place_instance
         
         mock_serializer_instance = MagicMock()
         mock_serializer_instance.data = {"id": 1, "name": "Test"}
@@ -35,12 +35,13 @@ class TestApiDatagridDataPlaceViewSet:
         
         response = view.retrieve(mock_request)
         
-        mock_place.objects.filter.assert_called_once_with(pk=1, organization=mock_request.user.organization)
+        mock_place.assert_called_once_with(mock_request.user)
+        mock_place.return_value.filter.assert_called_once_with(pk=1)
         mock_serializer.assert_called_once_with(mock_place_instance)
         mock_response.assert_called_once_with({"id": 1, "name": "Test"})
         assert response == mock_response.return_value
 
-    @patch('attendees.whereabouts.views.api.datagrid_data_place.Place')
+    @patch('attendees.whereabouts.views.api.datagrid_data_place.visible_places')
     def test_get_queryset(self, mock_place, mock_request):
         view = ApiDatagridDataPlaceViewSet()
         view.request = mock_request
@@ -48,8 +49,9 @@ class TestApiDatagridDataPlaceViewSet:
         
         queryset = view.get_queryset()
         
-        mock_place.objects.filter.assert_called_once_with(pk=42, organization=mock_request.user.organization)
-        assert queryset == mock_place.objects.filter.return_value
+        mock_place.assert_called_once_with(mock_request.user)
+        mock_place.return_value.filter.assert_called_once_with(pk=42)
+        assert queryset == mock_place.return_value.filter.return_value
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
     @patch('attendees.whereabouts.views.api.datagrid_data_place.CoordinatesService')
@@ -80,8 +82,7 @@ class TestApiDatagridDataPlaceViewSet:
         mock_target_attendee.save.assert_called_once_with(update_fields=['modified'])
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
-    @patch('attendees.whereabouts.views.api.datagrid_data_place.time.sleep')
-    def test_perform_update_unprivileged(self, mock_sleep, mock_get_object_or_404, mock_request):
+    def test_perform_update_unprivileged(self, mock_get_object_or_404, mock_request):
         view = ApiDatagridDataPlaceViewSet()
         mock_request.META = {"HTTP_X_TARGET_ATTENDEE_ID": "123"}
         mock_request.user.privileged_to_edit.return_value = False
@@ -97,7 +98,6 @@ class TestApiDatagridDataPlaceViewSet:
             view.perform_update(mock_serializer)
             
         assert "Not allowed to update Place" in str(excinfo.value)
-        mock_sleep.assert_called_once_with(2)
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
     @patch('attendees.whereabouts.views.api.datagrid_data_place.CoordinatesService')
@@ -127,8 +127,7 @@ class TestApiDatagridDataPlaceViewSet:
         mock_target_attendee.save.assert_called_once_with(update_fields=['modified'])
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
-    @patch('attendees.whereabouts.views.api.datagrid_data_place.time.sleep')
-    def test_perform_create_unprivileged(self, mock_sleep, mock_get_object_or_404, mock_request):
+    def test_perform_create_unprivileged(self, mock_get_object_or_404, mock_request):
         view = ApiDatagridDataPlaceViewSet()
         mock_request.META = {"HTTP_X_TARGET_ATTENDEE_ID": "123"}
         mock_request.user.privileged_to_edit.return_value = False
@@ -144,7 +143,6 @@ class TestApiDatagridDataPlaceViewSet:
             view.perform_create(mock_serializer)
             
         assert "Not allowed to create Place" in str(excinfo.value)
-        mock_sleep.assert_called_once_with(2)
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
     def test_perform_destroy_privileged(self, mock_get_object_or_404, mock_request):
@@ -167,8 +165,7 @@ class TestApiDatagridDataPlaceViewSet:
         mock_target_attendee.save.assert_called_once_with(update_fields=['modified'])
 
     @patch('attendees.whereabouts.views.api.datagrid_data_place.get_object_or_404')
-    @patch('attendees.whereabouts.views.api.datagrid_data_place.time.sleep')
-    def test_perform_destroy_unprivileged(self, mock_sleep, mock_get_object_or_404, mock_request):
+    def test_perform_destroy_unprivileged(self, mock_get_object_or_404, mock_request):
         view = ApiDatagridDataPlaceViewSet()
         mock_request.META = {"HTTP_X_TARGET_ATTENDEE_ID": "123"}
         mock_request.user.privileged_to_edit.return_value = False
@@ -184,4 +181,3 @@ class TestApiDatagridDataPlaceViewSet:
             view.perform_destroy(mock_instance)
             
         assert "Not allowed to delete Place" in str(excinfo.value)
-        mock_sleep.assert_called_once_with(2)

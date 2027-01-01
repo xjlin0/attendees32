@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.http import Http404, HttpResponse
 
@@ -13,16 +11,12 @@ class RouteGuard(UserPassesTestMixin):
     """
 
     def test_func(self):
-        whether_user_allowed_to_read_the_page = Menu.objects.filter(
+        return Menu.objects.filter(
             auth_groups__in=self.request.user.groups.all(),
             url_name=self.request.resolver_match.url_name,
             menuauthgroup__read=True,
             is_removed=False,
         ).exists()
-        if not whether_user_allowed_to_read_the_page:
-            time.sleep(2)
-
-        return whether_user_allowed_to_read_the_page
 
     def handle_no_permission(self):
         """Show warning info so user can know what happened"""
@@ -57,7 +51,6 @@ def spy_guard_allows(user, targeting_attendee_id, url_name):
     else:
         return url_name == Menu.ATTENDEE_UPDATE_SELF
 
-    time.sleep(2)
     return False
 
 

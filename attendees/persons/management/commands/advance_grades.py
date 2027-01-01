@@ -1,4 +1,6 @@
 from django.core.management.base import BaseCommand
+
+from attendees.persons.models import Utility
 from attendees.persons.tasks import advance_grades
 
 
@@ -61,7 +63,7 @@ class Command(BaseCommand):
                 if verbosity > 1:
                     for s in org_info.get("students", []):
                         self.stdout.write(
-                            f"    * {s['name']}: {s['old_grade_name']} -> {s['new_grade_name']}"
+                            f"    * {Utility.printable(s['name'])}: {s['old_grade_name']} -> {s['new_grade_name']}"
                         )
 
         summary_msg = (

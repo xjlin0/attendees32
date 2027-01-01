@@ -107,7 +107,7 @@ class TestCharacterService:
 
     def test_by_assembly_meets(self):
         qs = CharacterService.by_assembly_meets(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug]
         )
         assert qs.count() == 2

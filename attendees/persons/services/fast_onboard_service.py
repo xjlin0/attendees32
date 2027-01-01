@@ -19,6 +19,7 @@ from attendees.persons.models import (
     Relation,
     Utility,
 )
+from attendees.users.authorization.access import FAST_ONBOARD_WRITING_PAGES, require_write_on_pages
 from attendees.whereabouts.models import Division
 
 
@@ -314,7 +315,7 @@ class FastOnboardService:
         return attendee
 
     @classmethod
-    def _link_kid_meet_folks(cls, created_attendees, created_companions, target_folk_id, create_new_folk):
+    def _link_kid_meet_folks(cls, created_attendees, created_companions, target_folk_id, create_new_folk, organization):
         """
         Links child attendees and adult companions in family or non-family folk structures.
 
@@ -325,6 +326,7 @@ class FastOnboardService:
         :param created_companions: List of tuples (companion_attendee, raw_companion_dict).
         :param target_folk_id: Optional target Folk ID to join.
         :param create_new_folk: Boolean flag forcing creation of a new Folk family.
+        :param organization: Organization the target Folk has to be of.
         :return: The associated Folk instance for the family, or None.
         """
         family_folk = None
@@ -332,6 +334,7 @@ class FastOnboardService:
             if target_folk_id:
                 family_folk = Folk.objects.filter(
                     pk=target_folk_id,
+                    division__organization=organization,
                     category=Attendee.FAMILY_CATEGORY,
                     is_removed=False,
                 ).first()
@@ -516,7 +519,7 @@ class FastOnboardService:
         return family_folk
 
     @classmethod
-    def _link_adult_meet_folks(cls, created_attendees, created_companions, target_folk_id, create_new_folk):
+    def _link_adult_meet_folks(cls, created_attendees, created_companions, target_folk_id, create_new_folk, organization):
         """
         Links adult attendees and accompanying members into family folk structures.
 
@@ -528,6 +531,7 @@ class FastOnboardService:
         :param created_companions: List of tuples (companion_attendee, raw_companion_dict).
         :param target_folk_id: Optional target Folk ID to join.
         :param create_new_folk: Boolean flag forcing creation of a new Folk family.
+        :param organization: Organization the target Folk has to be of.
         :return: The associated Folk family instance.
         """
         all_family_members = list(created_attendees) + [c[0] for c in created_companions]
@@ -547,6 +551,7 @@ class FastOnboardService:
             if target_folk_id:
                 family_folk = Folk.objects.filter(
                     pk=target_folk_id,
+                    division__organization=organization,
                     category=Attendee.FAMILY_CATEGORY,
                     is_removed=False,
                 ).first()
@@ -765,6 +770,11 @@ class FastOnboardService:
 
         created_attendees_info = []
         for att in created_attendees:
+            if AttendingMeet.objects.filter(  # as the roster search tells: paused people cannot be joined
+                attending__attendee=att, meet=meet, is_removed=False, category=Attendee.PAUSED_CATEGORY,
+            ).exists():
+                raise ValidationError({"attendee_id": f"{att.display_label} is paused, please contact administrator."})
+
             attending = att.attendings.first()
             if not attending:
                 attending = Attending.objects.create(
@@ -888,6 +898,9 @@ class FastOnboardService:
         """
         if not current_user or not current_user.is_authenticated or not getattr(current_user, "organization", None):
             raise PermissionDenied("Authentication and organization are required.")
+        require_write_on_pages(
+            current_user, FAST_ONBOARD_WRITING_PAGES, "You do not have permission to onboard attendees."
+        )
 
         if not meet_slug:
             raise ValidationError({"meet_slug": "meet_slug is required."})
@@ -1016,6 +1029,7 @@ class FastOnboardService:
                         created_companions=created_companions,
                         target_folk_id=target_folk_id,
                         create_new_folk=create_new_folk,
+                        organization=current_user.organization,
                     )
                 else:
                     family_folk = cls._link_adult_meet_folks(
@@ -1023,6 +1037,7 @@ class FastOnboardService:
                         created_companions=created_companions,
                         target_folk_id=target_folk_id,
                         create_new_folk=create_new_folk,
+                        organization=current_user.organization,
                     )
 
             # Resolve gathering

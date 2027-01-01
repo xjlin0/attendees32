@@ -75,8 +75,7 @@ class TestApiUserPlaceViewSet:
         
         assert queryset == mock_place.objects.filter.return_value
 
-    @patch('attendees.whereabouts.views.api.user_places.time.sleep')
-    def test_get_queryset_no_organization(self, mock_sleep, mock_request):
+    def test_get_queryset_no_organization(self, mock_request):
         view = ApiUserPlaceViewSet()
         mock_request.user.organization = None
         view.request = mock_request
@@ -85,4 +84,3 @@ class TestApiUserPlaceViewSet:
             view.get_queryset()
             
         assert "Have your account assigned an organization?" in str(excinfo.value)
-        mock_sleep.assert_called_once_with(2)

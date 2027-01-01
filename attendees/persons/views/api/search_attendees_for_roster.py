@@ -1,4 +1,3 @@
-import logging
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -6,8 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attendees.persons.services import RosterSearchService
-
-logger = logging.getLogger(__name__)
+from attendees.utils.api_errors import refused, unexpected_error
 
 
 class ApiSearchAttendeesForRosterViewSet(viewsets.ViewSet):
@@ -22,22 +20,12 @@ class ApiSearchAttendeesForRosterViewSet(viewsets.ViewSet):
     def handle_exception(self, exc):
         if isinstance(exc, DjangoValidationError):
             messages = exc.messages if hasattr(exc, "messages") else [str(exc)]
-            return Response(
-                {"detail": " ".join(messages)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return refused({"detail": " ".join(messages)})
 
         try:
             return super().handle_exception(exc)
         except Exception as unhandled_exc:
-            logger.exception(f"Unhandled exception in {self.__class__.__name__}: {unhandled_exc}")
-            return Response(
-                {
-                    "detail": f"Internal server error: {str(unhandled_exc)}",
-                    "error": str(unhandled_exc),
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return unexpected_error(self, unhandled_exc)
 
     def list(self, request, *args, **kwargs):
         meet_slug = request.query_params.get("meet_slug")

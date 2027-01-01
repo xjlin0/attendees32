@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -35,7 +33,6 @@ class ApiCategorizedPastsViewSet(SpyGuard, viewsets.ModelViewSet):
             menu__category="API",
             menu__url_name=url_name,
         ).exists():
-            time.sleep(2)
             raise PermissionDenied(
                 detail="Your user group doesn't have permissions for this"
             )
@@ -84,7 +81,6 @@ class ApiCategorizedPastsViewSet(SpyGuard, viewsets.ModelViewSet):
             instance.delete()
             subject.save(update_fields=['modified'])  # Assuming subject is the Attendee only
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to delete {Past.__name__}"
             )
@@ -94,7 +90,6 @@ class ApiCategorizedPastsViewSet(SpyGuard, viewsets.ModelViewSet):
             instance = serializer.save()
             instance.subject.save(update_fields=['modified'])  # Assuming subject is the Attendee only
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to update {Past.__name__}"
             )
@@ -106,7 +101,6 @@ class ApiCategorizedPastsViewSet(SpyGuard, viewsets.ModelViewSet):
             instance = serializer.save(organization=self.request.user.organization)
             instance.subject.save(update_fields=['modified'])  # Assuming subject is the Attendee only
         else:
-            time.sleep(2)
             raise PermissionDenied(
                 detail=f"Not allowed to create {Past.__name__}"
             )

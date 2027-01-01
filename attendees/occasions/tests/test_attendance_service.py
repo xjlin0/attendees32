@@ -54,7 +54,7 @@ class TestAttendanceService:
             slug="test-meet",
             site_type=self.site_type,
             site_id=str(self.room.id),
-            infos={"default_time_zone": "America/Los_Angeles"}
+            infos={"default_time_zone": "America/Los_Angeles", "allowed_groups": [self.group.name]}
         )
 
         self.gathering = Gathering.objects.create(
@@ -120,7 +120,7 @@ class TestAttendanceService:
 
     def test_by_assembly_meets_characters_gathering_intervals(self):
         qs = AttendanceService.by_assembly_meets_characters_gathering_intervals(
-            assembly_slug=self.assembly.slug,
+            assembly=self.assembly,
             meet_slugs=[self.meet.slug],
             gathering_start=self.now - timedelta(days=1),
             gathering_finish=self.now + timedelta(days=1),

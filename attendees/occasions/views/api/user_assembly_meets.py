@@ -1,5 +1,3 @@
-import time
-
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, F, Prefetch, When
 from django.shortcuts import get_object_or_404
@@ -10,13 +8,13 @@ from schedule.models import EventRelation
 
 from attendees.occasions.models import Meet
 from attendees.occasions.serializers.meet import MeetSerializer
-from attendees.persons.models import Attendee, AttendingMeet
+from attendees.persons.models import Attendee, AttendingMeet, Utility
 
 
 @method_decorator([login_required], name="dispatch")
-class ApiUserAssemblyMeetsViewSet(viewsets.ModelViewSet):
+class ApiUserAssemblyMeetsViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    API endpoint that allows Meet to be viewed or edited.
+    API endpoint that allows Meet to be viewed.
     """
 
     serializer_class = MeetSerializer
@@ -46,7 +44,7 @@ class ApiUserAssemblyMeetsViewSet(viewsets.ModelViewSet):
 
             if search_value and search_operation == 'contains':
                 search_column = self.request.query_params.get("searchExpr")
-                filters[f'{search_column}__icontains'] = search_value
+                filters[f'{Utility.queryable_path(search_column)}__icontains'] = search_value
 
             if assemblies:
                 filters["assembly__in"] = assemblies
@@ -86,7 +84,6 @@ class ApiUserAssemblyMeetsViewSet(viewsets.ModelViewSet):
             )
 
         else:
-            time.sleep(2)
             raise AuthenticationFailed(
                 detail="Have you registered any events of the organization? Does your user associate with an attendee?"
             )
