@@ -5,6 +5,7 @@ Every test acts as somebody signed in against records which are not theirs. The 
 "heaven", given an attendee, a family, a gathering... of its own by the `heaven` fixture.
 """
 import base64
+import json
 from datetime import timedelta
 from io import BytesIO, StringIO
 from types import SimpleNamespace
@@ -41,7 +42,7 @@ from attendees.persons.models import (
 from attendees.persons.services import FolkService
 from attendees.tests.e2e.helpers import CONGREGATION_SLUG, target, window
 from attendees.tests.golden.constants import AssemblySlugs, MeetSlugs
-from attendees.users.models import Menu, MenuAuthGroup
+from attendees.users.models import Menu, MenuAuthGroup, User
 from attendees.users.models.user import allow_coworker
 from attendees.whereabouts.models import Division, Organization, Place
 from attendees.whereabouts.services.coordinates_service import CoordinatesService
@@ -956,6 +957,23 @@ class TestSecondBatch:
             settings.X_FRAME_OPTIONS = options
             policy = client.get("/accounts/login/").headers["Content-Security-Policy"]
             assert "object-src 'none'" in policy and f"frame-ancestors {ancestors}" in policy
+
+    def test_a_search_finds_newcomers_but_nobody_outside(self, api_login, golden):
+        home = Division.objects.filter(organization=User.objects.get(username="golden_data_organizer").organization)
+        away = Division.objects.create(
+            organization=Organization.objects.create(display_name="Away", slug="away_org"), display_name="Away",
+            slug="away_division", audience_auth_group=home.first().audience_auth_group,
+        )
+        newcomer = Attendee.objects.create(first_name="Zzyzx", last_name="Newcomer", gender="UNSPECIFIED", division=home.first())
+        for extra in ({"division": away}, {"division": home.first(), "is_removed": True},
+                      {"division": home.first(), "deathday": "2020-01-01"}):
+            Attendee.objects.create(first_name="Zzyzx", last_name="Hidden", gender="UNSPECIFIED", **extra)
+        names = [["first_name", "contains", "Zzyzx"], "or", ["folks__display_name", "contains", "Zzyzx"]]
+        for search in (names, names + ["or", ["visitor_since", "=", "Zzyzx"]]):  # with and without the aggregates
+            found = api_login("golden_data_organizer").get(
+                "/persons/api/datagrid_data_attendees/", {"take": 20, "skip": 0, "filter": json.dumps(search)},
+            ).json()["data"]
+            assert [row["id"] for row in found] == [str(newcomer.pk)]
 
 
 class TestMfaOfTheAdmin:

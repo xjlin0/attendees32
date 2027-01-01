@@ -173,8 +173,9 @@ class AttendeeService:
         init_query_q = {
             "division__organization": current_user.organization,
             "is_removed": False,
-            "folks__category": Attendee.FAMILY_CATEGORY,
         }
+        if not filters_list:  # a search also finds who has no family yet, such as a newcomer just added
+            init_query_q["folks__category"] = Attendee.FAMILY_CATEGORY
         if not include_dead:
             init_query_q["deathday__isnull"] = True
 
