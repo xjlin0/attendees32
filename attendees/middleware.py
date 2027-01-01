@@ -1,7 +1,7 @@
 import re
 
-import pytz
 from urllib import parse
+from zoneinfo import ZoneInfo
 from django.utils import timezone
 # from django.utils.deprecation import MiddlewareMixin
 from django.conf import settings
@@ -74,14 +74,16 @@ class TimezoneMiddleware:
     # @staticmethod
     # def process_request(request):
     #     tzname = request.COOKIES.get('timezone') or settings.CLIENT_DEFAULT_TIME_ZONE
-    #     timezone.activate(pytz.timezone(parse.unquote(tzname)))
+    #     timezone.activate(ZoneInfo(parse.unquote(tzname)))
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         tzname = request.COOKIES.get('timezone') or settings.CLIENT_DEFAULT_TIME_ZONE
-        timezone.activate(pytz.timezone(parse.unquote(tzname)))
+        # zoneinfo, not pytz: Django 5 attaches the active zone to naive datetimes with replace(tzinfo=...), which
+        # gives a pytz zone its local mean time (Los Angeles: -07:53) instead of standard or daylight time.
+        timezone.activate(ZoneInfo(parse.unquote(tzname)))
         return self.get_response(request)
 
 

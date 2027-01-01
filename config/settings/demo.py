@@ -22,7 +22,10 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_BROKER_URL = "memory://"
 CELERY_RESULT_BACKEND = "cache+memory://"  # base takes the broker URL, which is no result backend
 CELERY_TASK_EAGER_PROPAGATES = True
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 COMPRESS_ENABLED = False
 # create_demo_sessions: the demo's personas start signed in (their passwords are published with the demo).
 DEMO_SESSIONS_ALLOWED = True

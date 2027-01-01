@@ -1,5 +1,6 @@
+from datetime import datetime, timedelta
+
 import pytest
-import pytz
 from django.utils import timezone
 from django.middleware.common import BrokenLinkEmailsMiddleware
 from django.test import RequestFactory
@@ -45,6 +46,18 @@ class TestTimezoneMiddleware:
         
         # Check if the default timezone was activated
         assert timezone.get_current_timezone_name() == 'America/New_York'
+
+    @pytest.mark.parametrize("moment, offset", [
+        (datetime(2024, 1, 15, 10, 0), timedelta(hours=-8)),
+        (datetime(2024, 7, 15, 10, 0), timedelta(hours=-7)),
+    ])
+    def test_naive_datetimes_get_the_zones_real_offset(self, moment, offset):
+        """A naive datetime from a form or an API call is taken in the active zone. A pytz zone there would give
+        it local mean time (-07:53 for Los Angeles) without any error."""
+        request = RequestFactory().get('/')
+        request.COOKIES['timezone'] = 'America%2FLos_Angeles'
+        aware = TimezoneMiddleware(lambda r: timezone.make_aware(moment))(request)
+        assert aware.utcoffset() == offset
 
 
 class TestXForwardedForMiddleware:
