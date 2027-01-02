@@ -1,9 +1,9 @@
-import time, ast
+import ast
 
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.utils import json
 
 from attendees.occasions.serializers import AttendanceStatsSerializer
@@ -22,13 +22,31 @@ class ApiOrganizationMeetCharacterAttendanceStatsViewSet(viewsets.ReadOnlyModelV
     def get_queryset(self):
         user_organization = self.request.user.organization
         if user_organization:
-            orderby_list = json.loads(
-                self.request.query_params.get(
-                    "sort",
-                    '[{"selector":"count","desc":true},{"selector":"attending_name","desc":false}]',
+            try:
+                orderby_list = json.loads(
+                    self.request.query_params.get(
+                        "sort",
+                        '[{"selector":"count","desc":true},{"selector":"attending_name","desc":false}]',
+                    )
                 )
-            )
-            name_search = ast.literal_eval(self.request.query_params.get("filter", "[[None]]"))
+            except (ValueError, TypeError):
+                raise ValidationError({"sort": "Invalid sort expression."})
+            if not isinstance(orderby_list, list):
+                raise ValidationError({"sort": "Sort must be a JSON list."})
+
+            raw_filter = self.request.query_params.get("filter")
+            if raw_filter is None:
+                name_search = [[None]]
+            else:
+                try:
+                    name_search = json.loads(raw_filter)
+                except (ValueError, TypeError):
+                    try:
+                        name_search = ast.literal_eval(raw_filter)
+                    except (ValueError, SyntaxError, TypeError, MemoryError):
+                        raise ValidationError({"filter": "Invalid filter expression."})
+                if not isinstance(name_search, list):
+                    raise ValidationError({"filter": "Filter must be a list."})
 
             return AttendanceService.attendance_count(
                     user_organization=user_organization,

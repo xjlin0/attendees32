@@ -10,6 +10,7 @@ from attendees.occasions.models import Meet
 from attendees.persons.models import Attendee, Folk
 from attendees.persons.services import AttendeeMergeService
 from attendees.users.authorization import RouteAndSpyGuard
+from attendees.users.authorization.access import visible_attendees
 from attendees.users.models import Menu
 from attendees.utils.view_helpers import get_object_or_delayed_403
 from attendees.whereabouts.models import Division
@@ -31,12 +32,21 @@ class AttendeeUpdateView(RouteAndSpyGuard, UpdateView):
 
     def dispatch(self, request, *args, **kwargs):
         # A link to a record that was merged away opens the record that holds it
-        # now; the guards would only see a deleted record.
-        merged_away = AttendeeMergeService.merged_away(kwargs.get("attendee_id"))
-        if merged_away is not None:
-            primary = AttendeeMergeService.primary_of(merged_away)
-            if primary is not None and not primary.is_removed:
-                return redirect(f"/persons/attendee/{primary.pk}?merged_from={merged_away.pk}")
+        # now; the guards would only see a deleted record. Only redirect callers
+        # who are allowed to see the target record in the same organization.
+        if request.user.is_authenticated and request.user.organization_id is not None:
+            merged_away = AttendeeMergeService.merged_away(kwargs.get("attendee_id"))
+            if (
+                merged_away is not None
+                and merged_away.division.organization_id == request.user.organization_id
+            ):
+                primary = AttendeeMergeService.primary_of(merged_away)
+                can_see = request.user.can_see_all_organizational_meets_attendees() or (
+                    primary is not None
+                    and visible_attendees(request.user).filter(pk=primary.pk).exists()
+                )
+                if can_see and primary is not None and not primary.is_removed:
+                    return redirect(f"/persons/attendee/{primary.pk}?merged_from={merged_away.pk}")
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

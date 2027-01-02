@@ -52,6 +52,7 @@ class AttendeeMinimalSerializer(OrganizationScopedRelationsMixin, serializers.Mo
     )  # For MVP, Admin UI can handle this use case. Todo: when non admins start to use app, admin need to edit this on UI
     organization_slug = serializers.CharField(read_only=True)
     is_removed = serializers.BooleanField(read_only=True)
+    merged_into = serializers.PrimaryKeyRelatedField(read_only=True)
 
     def get_photo_path(self, obj):
         return obj.photo.url if obj.photo else ""
