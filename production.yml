@@ -23,7 +23,7 @@ services:
       - ./.envs/.production/.postgres
       - ./.envs/.production/.mailgun.env
     ports:
-      - "8008:5000"
+      - "127.0.0.1:8008:5000"
     command: /start
 
   postgres:

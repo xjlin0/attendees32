@@ -1165,6 +1165,7 @@ class TestPentestHardening:
             prod_settings = f.read()
         assert 'REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"]' in prod_settings
         assert "rest_framework.renderers.JSONRenderer" in prod_settings
+        assert 'REST_FRAMEWORK["NUM_PROXIES"]' in prod_settings
         for url_file in (
             "attendees/persons/urls.py",
             "attendees/occasions/urls.py",
@@ -1173,4 +1174,47 @@ class TestPentestHardening:
             with open(url_file, encoding="utf-8") as f:
                 src = f.read()
             assert "SimpleRouter()" in src
+
+    @pytest.mark.parametrize("path", [
+        "/schedule/",
+        "/schedule/api/occurrences?start=2020-01-01&end=2030-01-01",
+        "/schedule/feed/calendar/upcoming/1/",
+        "/schedule/ical/calendar/1/",
+        "/auth-token/",
+    ])
+    def test_unauthenticated_attack_surfaces_are_removed(self, client, path):
+        assert client.get(path).status_code == 404
+        assert client.post(path, {"username": "x", "password": "y"}).status_code == 404
+
+    def test_user_detail_page_does_not_expose_other_users(self, golden, login):
+        outsider = login("golden_outsider")
+        assert outsider.get("/users/golden_data_organizer/").status_code == 404
+        assert outsider.get("/users/golden_outsider/").status_code == 200
+
+    def test_drf_throttling_enforces_rate_limits(self, api_login, golden):
+        from django.core.cache import cache
+        from rest_framework.throttling import UserRateThrottle
+        from attendees.persons.views.api.all_categories import ApiAllCategoriesViewsSet
+
+        class StrictUserThrottle(UserRateThrottle):
+            rate = "2/min"
+
+        cache.clear()
+        client = api_login("golden_member")
+        orig = ApiAllCategoriesViewsSet.throttle_classes
+        ApiAllCategoriesViewsSet.throttle_classes = [StrictUserThrottle]
+        try:
+            assert client.get("/persons/api/all_categories/").status_code == 200
+            assert client.get("/persons/api/all_categories/").status_code == 200
+            assert client.get("/persons/api/all_categories/").status_code == 429
+        finally:
+            ApiAllCategoriesViewsSet.throttle_classes = orig
+            cache.clear()
+
+    def test_production_compose_binds_ports_to_loopback(self):
+        with open("production.yml", encoding="utf-8") as f:
+            compose_src = f.read()
+        assert '"127.0.0.1:8008:5000"' in compose_src
+        assert '"127.0.0.1:5555:5555"' in compose_src
+
 

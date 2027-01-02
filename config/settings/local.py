@@ -85,3 +85,8 @@ CELERY_TASK_EAGER_PROPAGATES = True
 # Your stuff...
 # ------------------------------------------------------------------------------
 MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = env.bool("DJANGO_MFA_WEBAUTHN_INSECURE", True)
+# Relax user API throttle locally so automated Playwright suites do not hit 429
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa F405
+    **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],  # noqa F405
+    "user": env("DJANGO_API_USER_THROTTLE_RATE", default="3000/min"),
+}
