@@ -1217,4 +1217,54 @@ class TestPentestHardening:
         assert '"127.0.0.1:8008:5000"' in compose_src
         assert '"127.0.0.1:5555:5555"' in compose_src
 
+    def test_attendee_patch_cannot_modify_merged_into(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        me = golden.attendee("chen_zhiming")
+        wilson = golden.attendee("wong_wilson")
+        resp = client.patch(
+            f"/persons/api/datagrid_data_attendee/{me.pk}/",
+            {"merged_into": str(wilson.pk)},
+            format="json",
+        )
+        assert resp.status_code == 200
+        me.refresh_from_db()
+        assert me.merged_into_id is None
+
+    def test_merged_attendee_page_does_not_leak_primary_uuid_to_unauthorized_users(self, golden, login):
+        wilson = golden.attendee("wong_wilson")
+        duplicate = Attendee.objects.create(
+            first_name="WilsonDupPage",
+            last_name="Wong",
+            division=wilson.division,
+            gender="MALE",
+            is_removed=True,
+            merged_into=wilson,
+        )
+        url = f"/persons/attendee/{duplicate.pk}"
+        for username in ("golden_member", "golden_outsider"):
+            resp = login(username).get(url)
+            assert resp.status_code in (403, 404)
+            assert str(wilson.pk) not in str(resp.get("Location", ""))
+
+        organizer_resp = login("golden_data_organizer").get(url)
+        assert organizer_resp.status_code == 302
+        assert str(wilson.pk) in organizer_resp["Location"]
+
+    def test_outsider_hitting_merge_endpoints_gets_403_not_500(self, api_login, golden):
+        wilson = golden.attendee("wong_wilson")
+        outsider = api_login("golden_outsider")
+        assert outsider.get("/persons/api/datagrid_data_attendee/merge_preview/", {"a": str(wilson.pk), "b": str(wilson.pk)}).status_code == 403
+        assert outsider.post(f"/persons/api/datagrid_data_attendee/{wilson.pk}/merge/", {"primary": str(wilson.pk)}, format="json").status_code == 403
+        assert outsider.post(f"/persons/api/datagrid_data_attendee/{wilson.pk}/unmerge/").status_code == 403
+
+    def test_malformed_filter_params_return_400_instead_of_500(self, api_login, golden):
+        client = api_login("golden_data_organizer")
+        me = client.user.attendee
+        assert client.get("/persons/api/all_relations/", {"filter": "not-valid-json"}).status_code == 400
+        assert client.get("/persons/api/all_relations/", {"relative": "not-valid-json"}).status_code == 400
+        assert target(client, me).get("/persons/api/related_attendees/", {"filter": "not-valid-json"}).status_code == 400
+        assert client.get("/occasions/api/organization_meet_character_attendance_stats/", {"filter": "not-valid-json"}).status_code == 400
+        assert client.get("/occasions/api/organization_meet_character_attendance_stats/", {"sort": "not-valid-json"}).status_code == 400
+
+
 

@@ -105,3 +105,30 @@ class TestUserDetailView:
         assert isinstance(response, HttpResponseRedirect)
         assert response.status_code == 302
         assert response.url == f"{login_url}?next=/fake-url/"
+
+
+class TestAccountAdapterEmailSafety:
+    def test_magic_code_for_unknown_email_sends_no_mail_and_does_not_500(self, client, mailoutbox):
+        response = client.post(
+            "/accounts/login/code/",
+            {"email": "not_a_member@example.com"},
+        )
+        assert response.status_code == 302
+        assert response.url.endswith("/accounts/login/code/confirm/")
+        assert len(mailoutbox) == 0
+
+    def test_magic_code_handles_mail_backend_failure_without_500(self, client, user: User, monkeypatch):
+        from anymail.exceptions import AnymailRequestsAPIError
+        from django.core.mail import EmailMessage
+
+        def boom(*args, **kwargs):
+            raise AnymailRequestsAPIError("Mailgun quota exceeded")
+
+        monkeypatch.setattr(EmailMessage, "send", boom)
+        response = client.post(
+            "/accounts/login/code/",
+            {"email": user.email},
+        )
+        assert response.status_code == 302
+        assert response.url.endswith("/accounts/login/code/confirm/")
+

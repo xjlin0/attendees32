@@ -123,17 +123,17 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
             raise ValidationError({"primary": "Name the attendee to merge into."})
 
         organization = request.user.organization
+        if not organization or not request.user.belongs_to_groups_of(
+            organization.infos.get("groups_see_all_meets_attendees", [])
+        ):
+            raise PermissionDenied(detail="Not allowed to merge that attendee.")
+
         duplicate = get_object_or_404(
             Attendee.all_objects, pk=pk, division__organization=organization
         )
         primary = get_object_or_404(
             Attendee.all_objects, pk=primary_id, division__organization=organization
         )
-
-        if not request.user.belongs_to_groups_of(
-            organization.infos.get("groups_see_all_meets_attendees", [])
-        ):
-            raise PermissionDenied(detail="Not allowed to merge that attendee.")
 
         try:
             AttendeeMergeService.merge(duplicate, primary, by=request.user.attendee_uuid_str() or None)
@@ -150,7 +150,7 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
         would do, for the merge screen; the older record is the primary.
         Guarded like merge."""
         organization = request.user.organization
-        if not request.user.belongs_to_groups_of(
+        if not organization or not request.user.belongs_to_groups_of(
             organization.infos.get("groups_see_all_meets_attendees", [])
         ):
             raise PermissionDenied(detail="Not allowed to merge attendees.")
@@ -170,15 +170,16 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
     def unmerge(self, request, pk=None):
         """``POST .../<duplicate>/unmerge/``: puts back what the merge moved, once."""
         organization = request.user.organization
-        duplicate = get_object_or_404(
-            Attendee.all_objects, pk=pk, division__organization=organization
-        )
         # privileged_to_edit only sees live attendees; a tombstone gets the
         # same groups check without that.
-        if not request.user.belongs_to_groups_of(
+        if not organization or not request.user.belongs_to_groups_of(
             organization.infos.get("groups_see_all_meets_attendees", [])
         ):
             raise PermissionDenied(detail="Not allowed to unmerge that attendee.")
+
+        duplicate = get_object_or_404(
+            Attendee.all_objects, pk=pk, division__organization=organization
+        )
 
         try:
             AttendeeMergeService.unmerge(duplicate)

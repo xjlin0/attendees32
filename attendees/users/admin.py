@@ -110,7 +110,7 @@ class UserAdmin(PgHistoryPage, auth_admin.UserAdmin):
         pwd = request.POST.get('pwd', '')
         if not request.user.check_password(pwd):
             messages.error(request, "Incorrect admin password. Backup cancelled.")
-            return redirect(request.META.get('HTTP_REFERER', '..'))
+            return redirect('admin:users_user_changelist')
 
         filename = f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sql.gz"
         db_config = settings.DATABASES['default']

@@ -1,10 +1,12 @@
 import ast
+import json
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from attendees.persons.models import Attendee
@@ -56,9 +58,15 @@ class ApiRelatedAttendeesViewSet(SpyGuard, ReadOnlyModelViewSet):  # from Generi
         querying_attendee_id = self.kwargs.get("pk")
         # priority = self.request.query_params.get('priority')
         filters_list_string = self.request.query_params.get("filter", "[]")
-        filters_list = ast.literal_eval(
-            filters_list_string
-        )  # copied from ApiDatagridDataAttendeesViewSet
+        try:
+            filters_list = json.loads(filters_list_string)
+        except (ValueError, TypeError):
+            try:
+                filters_list = ast.literal_eval(filters_list_string)
+            except (ValueError, SyntaxError, TypeError, MemoryError):
+                raise ValidationError({"filter": "Invalid filter expression."})
+        if not isinstance(filters_list, list):
+            raise ValidationError({"filter": "Filter must be a list."})
 
         related = AttendeeService.find_related_ones(
             current_user=current_user,
