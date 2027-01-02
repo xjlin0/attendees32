@@ -112,10 +112,12 @@ class TestAccountAdapterEmailSafety:
         response = client.post(
             "/accounts/login/code/",
             {"email": "not_a_member@example.com"},
+            follow=True,
         )
-        assert response.status_code == 302
-        assert response.url.endswith("/accounts/login/code/confirm/")
+        assert response.status_code == 200
+        assert response.redirect_chain[-1][0].endswith("/accounts/login/code/confirm/")
         assert len(mailoutbox) == 0
+        assert b"If an account exists for not_a_member@example.com, a sign-in code has been sent." in response.content
 
     def test_magic_code_handles_mail_backend_failure_without_500(self, client, user: User, monkeypatch):
         from anymail.exceptions import AnymailRequestsAPIError
