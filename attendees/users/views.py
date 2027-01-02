@@ -5,6 +5,8 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import DetailView, RedirectView, UpdateView
 
+from attendees.users.authorization.admin_site import ADMIN_NEXT_SESSION_KEY, passed_mfa
+
 User = get_user_model()
 
 
@@ -45,6 +47,17 @@ class UserRedirectView(LoginRequiredMixin, RedirectView):
     permanent = False
 
     def get_redirect_url(self):
+        session = getattr(self.request, "session", None)
+        pending_admin = session.pop(ADMIN_NEXT_SESSION_KEY, None) if session is not None else None
+        if (
+            isinstance(pending_admin, str)
+            and pending_admin.startswith("/")
+            and not pending_admin.startswith("//")
+            and self.request.user.is_active
+            and self.request.user.is_staff
+            and passed_mfa(self.request)
+        ):
+            return pending_admin
         return reverse("users:detail", kwargs={"username": self.request.user.username})
 
 
