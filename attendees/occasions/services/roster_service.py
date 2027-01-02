@@ -13,6 +13,7 @@ from django.db.models import (
 )
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Coalesce, Concat, Trim
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from attendees.occasions.models import Gathering, Meet
 from attendees.persons.models import Attendee, AttendingMeet, FolkAttendee
@@ -60,6 +61,16 @@ class RosterService:
         "attendingmeets",
         "photo_url",
     }
+
+    ALLOWED_STRING_FILTER_FIELDS = frozenset({
+        "first_name",
+        "last_name",
+        "first_name2",
+        "last_name2",
+        "infos__names__original",
+        "infos__fixed__food_pref",
+        "infos__fixed__insurer",
+    })
 
     @staticmethod
     def organization_meets(organization, meet_slugs):
@@ -668,7 +679,10 @@ class RosterService:
                                     return Q()
 
                         case _:
-                            target_field = field
+                            normalized_field = field.replace(".", "__")
+                            if normalized_field not in cls.ALLOWED_STRING_FILTER_FIELDS:
+                                raise ApiValidationError({"filter": f"Filtering by '{field}' is not supported."})
+                            target_field = normalized_field
 
                     if val is None or val == "":
                         match operator:
@@ -844,36 +858,3 @@ class RosterService:
 
             case _:
                 return []
-
-        if group_column == "attendee_name":
-            attendees_qs = attendees_qs.annotate(
-                attendee_name=Trim(
-                    Concat(
-                        Trim(Concat('first_name', Value(' '), 'last_name', output_field=CharField())),
-                        Value(' '),
-                        Trim(Concat('last_name2', 'first_name2', output_field=CharField())),
-                        output_field=CharField()
-                    )
-                )
-            )
-            order_field = "-attendee_name" if group_desc else "attendee_name"
-            counters = list(
-                attendees_qs.values('attendee_name')
-                .annotate(count=Count('id', distinct=True))
-                .order_by(order_field)
-            )
-            return [
-                {'attendee_name': item['attendee_name'], 'count': item['count']}
-                for item in counters
-            ]
-
-        order_field = f"-{group_column}" if group_desc else group_column
-        counters = list(
-            attendees_qs.values(group_column)
-            .annotate(count=Count('id', distinct=True))
-            .order_by(order_field)
-        )
-        return [
-            {group_column: item[group_column], 'count': item['count']}
-            for item in counters
-        ]

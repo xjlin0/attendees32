@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
 from django.utils.decorators import method_decorator
 from rest_framework import viewsets
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.response import Response
 
 from attendees.occasions.models import Character
@@ -19,6 +19,7 @@ class OrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = CharacterAssemblySerializer
+    SEARCHABLE_FIELDS = frozenset({"display_name", "slug", "assembly__display_name"})
 
     def list(self, request, *args, **kwargs):
         grouping = request.query_params.get("grouping")
@@ -57,7 +58,10 @@ class OrganizationCharactersViewSet(viewsets.ReadOnlyModelViewSet):
                 extra_filter.add(Q(assembly__in=assemblies), Q.AND)
 
             if search_value and search_operation == 'contains':  # only contains supported now
-                terms = {f'{search_expression}__icontains': search_value}
+                normalized_expr = str(search_expression or "").replace(".", "__")
+                if normalized_expr not in self.SEARCHABLE_FIELDS:
+                    raise ValidationError({"searchExpr": f"Searching by '{search_expression}' is not supported."})
+                terms = {f'{normalized_expr}__icontains': search_value}
                 extra_filter.add(Q(**terms), Q.AND)
 
             return (

@@ -114,7 +114,13 @@ class TestCategorizedPasts:
             for row in organizer.json()["data"]
         ), "the note names the children's organizer"
 
-        other = notes_for(api_login("golden_conference_organizer"), kevin)
+        # conference_organizer has no MenuAuthGroup permission for notes at all.
+        unauthorized_other = notes_for(api_login("golden_conference_organizer"), kevin)
+        assert unauthorized_other.status_code == 403
+
+        # data_organizer has the note menu permission, yet still cannot read a coworker note not addressed to them.
+        other = notes_for(api_login("golden_data_organizer"), kevin)
+        assert other.status_code == 200
         assert not any(
             row["category"] == NoteCategory.COWORKER for row in other.json()["data"]
         )

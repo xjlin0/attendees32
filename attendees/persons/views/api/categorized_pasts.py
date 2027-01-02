@@ -29,6 +29,7 @@ class ApiCategorizedPastsViewSet(SpyGuard, viewsets.ModelViewSet):
         url_name = Utility.underscore(menu_name)
 
         if not MenuAuthGroup.objects.filter(
+            auth_group__in=self.request.user.groups.all(),
             menu__organization=self.request.user.organization,
             menu__category="API",
             menu__url_name=url_name,

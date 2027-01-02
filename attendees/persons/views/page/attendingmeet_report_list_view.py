@@ -1,6 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.views.generic import ListView
 
@@ -18,7 +18,11 @@ class AttendingmeetReportListView(RouteGuard, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         show_paused = self.request.GET.get("showPaused")
-        meet = Meet.objects.get(slug=self.request.GET.get("meet"))
+        meet = get_object_or_404(
+            Meet,
+            slug=self.request.GET.get("meet"),
+            assembly__division__organization=self.request.user.organization,
+        )
         families = FolkService.families_in_participations(
             meet_slug=self.request.GET.get("meet"),
             user_organization=self.request.user.organization,

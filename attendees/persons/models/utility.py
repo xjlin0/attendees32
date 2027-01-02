@@ -662,14 +662,36 @@ class Utility:
             raise ApiValidationError({"group": f"Grouping by '{selector}' is not supported."})
         return selector
 
+    SENSITIVE_QUERY_SEGMENTS = frozenset({
+        "user",
+        "users",
+        "password",
+        "authenticator",
+        "authenticators",
+        "auth_token",
+        "emailaddress",
+        "socialaccount",
+        "socialtoken",
+        "pasts",
+        "past",
+        "history",
+        "pgh_context",
+        "pgh_obj",
+    })
+
     @staticmethod
     def queryable_path(selector):
         """
         The lookup path of a column chosen by the client to sort, filter or search by. Relations lead from any record
-        to user accounts, and the order or number of rows would tell their password hashes, so never through these.
+        to user accounts, credentials, audit histories, or private notes, so never allow traversing those segments.
         """
         path = str(selector).replace(".", "__")
-        if {"user", "password"} & set(path.split("__")):
+        segments = path.split("__")
+        if (
+            not segments
+            or any(not re.fullmatch(r"[A-Za-z0-9_]+", seg) for seg in segments)
+            or Utility.SENSITIVE_QUERY_SEGMENTS & {seg.lower() for seg in segments}
+        ):
             raise ApiValidationError({"selector": f"'{selector}' is not supported."})
         return path
 

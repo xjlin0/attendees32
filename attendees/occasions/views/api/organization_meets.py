@@ -1,6 +1,8 @@
+import re
+
 from django.db.models import F, Prefetch, Q
 from rest_framework import viewsets
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.response import Response
 from schedule.models import EventRelation
 
@@ -19,6 +21,7 @@ class OrganizationMeetsViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = MeetSerializer
+    SEARCHABLE_FIELDS = frozenset({"display_name", "slug", "assembly__display_name"})
 
     def list(self, request, *args, **kwargs):
         grouping = request.query_params.get("grouping")
@@ -51,13 +54,16 @@ class OrganizationMeetsViewSet(viewsets.ReadOnlyModelViewSet):
             extra_filter.add(readable_meets_q(self.request.user), Q.AND)
 
             if model:
-                extra_filter.add(Q(infos__allowed_models__regex=fr'({model})'), Q.AND)
+                extra_filter.add(Q(infos__allowed_models__regex=fr'({re.escape(model)})'), Q.AND)
 
             if assemblies:
                 extra_filter.add(Q(assembly__in=assemblies), Q.AND)
 
             if search_value and search_operation == 'contains':  # only contains supported now
-                terms = {f'{Utility.queryable_path(search_expression)}__icontains': search_value}
+                normalized_expr = str(search_expression or "").replace(".", "__")
+                if normalized_expr not in self.SEARCHABLE_FIELDS:
+                    raise ValidationError({"searchExpr": f"Searching by '{search_expression}' is not supported."})
+                terms = {f'{normalized_expr}__icontains': search_value}
                 extra_filter.add(Q(**terms), Q.AND)
 
             if start:

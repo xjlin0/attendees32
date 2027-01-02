@@ -1,3 +1,6 @@
+from django.conf import settings
+
+
 async def websocket_application(scope, receive, send):
     """  WARNING: no session check here, only for local env!
     Testing (https://cookiecutter-django.readthedocs.io/en/latest/websocket.html)
@@ -9,6 +12,10 @@ async def websocket_application(scope, receive, send):
       https://stackoverflow.com/a/18434449
       https://stackoverflow.com/a/28393526
     """
+    if not settings.DEBUG:
+        await send({"type": "websocket.close", "code": 4403})
+        return
+
     while True:
         event = await receive()
 
@@ -19,5 +26,5 @@ async def websocket_application(scope, receive, send):
             break
 
         if event["type"] == "websocket.receive":
-            if event["text"] == "ping":
+            if event.get("text") == "ping":
                 await send({"type": "websocket.send", "text": "pong!"})

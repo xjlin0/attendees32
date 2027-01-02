@@ -67,15 +67,8 @@ class ApiOrganizationMeetRostersViewSet(viewsets.ViewSet):
             )
 
         # Pagination
-        try:
-            skip = int(request.query_params.get("skip", 0))
-        except ValueError:
-            skip = 0
-
-        try:
-            take = int(request.query_params.get("take", 40))
-        except ValueError:
-            take = 40
+        skip = Utility.bounded_int(request.query_params.get("skip"), 0, 0, 100000)
+        take = Utility.bounded_int(request.query_params.get("take"), 40, 1, 500)
 
         # Sorting
         sort_list = []

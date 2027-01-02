@@ -62,6 +62,16 @@ class TestTimezoneMiddleware:
         assert aware.utcoffset() == offset
 
 
+    @pytest.mark.parametrize("bad_tz", ["Invalid/Zone", "../../etc/passwd", "not a timezone"])
+    def test_invalid_timezone_cookie_falls_back_to_default(self, settings, bad_tz):
+        settings.CLIENT_DEFAULT_TIME_ZONE = "America/Los_Angeles"
+        request = RequestFactory().get("/")
+        request.COOKIES["timezone"] = bad_tz
+        response = TimezoneMiddleware(lambda r: "ok")(request)
+        assert response == "ok"
+        assert timezone.get_current_timezone_name() == "America/Los_Angeles"
+
+
 class TestXForwardedForMiddleware:
     def test_x_forwarded_for_middleware_single_ip(self):
         def get_response(request):
@@ -74,13 +84,26 @@ class TestXForwardedForMiddleware:
         middleware(request)
         assert request.META['REMOTE_ADDR'] == '203.0.113.55'
 
-    def test_x_forwarded_for_middleware_multiple_ips(self):
-        def get_response(request):
-            return "response"
+    def test_x_forwarded_for_middleware_ignores_spoofed_leftmost_ip(self, settings):
+        settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "NUM_PROXIES": 1}
+        middleware = XForwardedForMiddleware(lambda r: "response")
+        request = RequestFactory().get(
+            '/',
+            REMOTE_ADDR='127.0.0.1',
+            HTTP_X_FORWARDED_FOR='1.2.3.4, 203.0.113.55',
+        )
 
-        middleware = XForwardedForMiddleware(get_response)
-        rf = RequestFactory()
-        request = rf.get('/', REMOTE_ADDR='172.24.0.1', HTTP_X_FORWARDED_FOR='198.51.100.22, 172.24.0.1')
+        middleware(request)
+        assert request.META['REMOTE_ADDR'] == '203.0.113.55'
+
+    def test_x_forwarded_for_middleware_multiple_trusted_proxies(self, settings):
+        settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "NUM_PROXIES": 2}
+        middleware = XForwardedForMiddleware(lambda r: "response")
+        request = RequestFactory().get(
+            '/',
+            REMOTE_ADDR='172.24.0.1',
+            HTTP_X_FORWARDED_FOR='9.9.9.9, 198.51.100.22, 172.24.0.1',
+        )
 
         middleware(request)
         assert request.META['REMOTE_ADDR'] == '198.51.100.22'

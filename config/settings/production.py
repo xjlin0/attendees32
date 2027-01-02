@@ -200,6 +200,7 @@ LOGGING = {
 # Your stuff...
 # ------------------------------------------------------------------------------
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+MFA_ENFORCED = env.bool("DJANGO_MFA_ENFORCED", default=True)
 MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = False
 
 # Disable DRF's interactive HTML Browsable API in production
