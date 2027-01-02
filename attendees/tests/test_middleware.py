@@ -3,8 +3,10 @@ from datetime import datetime, timedelta
 import pytest
 from django.utils import timezone
 from django.middleware.common import BrokenLinkEmailsMiddleware
+from django.http import HttpResponse
 from django.test import RequestFactory
 from attendees.middleware import (
+    ContentSecurityPolicyMiddleware,
     Early404Middleware,
     EarlyApiAuthMiddleware,
     TimezoneMiddleware,
@@ -236,5 +238,65 @@ class TestEarly404AndSourceMapProtection:
         assert "sourceMappingURL" not in all_patterns
         assert "url(" in all_patterns
         assert "@import" in all_patterns
+
+
+class TestContentSecurityPolicyMiddleware:
+    def test_application_page_sets_strict_default_and_script_src(self, settings):
+        settings.X_FRAME_OPTIONS = "DENY"
+        settings.ADMIN_URL = "admin123/"
+        settings.SENTRY_FRONTEND_LIB = ""
+        settings.SENTRY_DSN = ""
+
+        request = RequestFactory().get("/persons/attendees/")
+        response = ContentSecurityPolicyMiddleware(lambda r: HttpResponse("ok"))(request)
+        policy = response.headers["Content-Security-Policy"]
+
+        assert "default-src 'self'" in policy
+        assert "script-src 'self' https://unpkg.com" in policy
+        assert "script-src 'self' https://unpkg.com 'unsafe-inline'" not in policy
+        assert "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com" in policy
+        assert "img-src 'self' data: blob:" in policy
+        assert "font-src 'self' data:" in policy
+        assert "connect-src 'self' https://cdnjs.cloudflare.com" in policy
+        assert "object-src 'none'" in policy
+        assert "base-uri 'self'" in policy
+        assert "frame-ancestors 'none'" in policy
+
+    def test_admin_page_allows_unsafe_inline_for_admin_widgets(self, settings):
+        settings.X_FRAME_OPTIONS = "SAMEORIGIN"
+        settings.ADMIN_URL = "secret-admin/"
+        settings.SENTRY_FRONTEND_LIB = ""
+        settings.SENTRY_DSN = ""
+
+        request = RequestFactory().get("/secret-admin/users/user/")
+        response = ContentSecurityPolicyMiddleware(lambda r: HttpResponse("ok"))(request)
+        policy = response.headers["Content-Security-Policy"]
+
+        assert "script-src 'self' https://unpkg.com 'unsafe-inline'" in policy
+        assert "frame-ancestors 'self'" in policy
+
+    def test_sentry_origins_included_without_leaking_dsn_credentials(self, settings):
+        settings.ADMIN_URL = "admin123/"
+        settings.SENTRY_FRONTEND_LIB = "https://js.sentry-cdn.com/abc123.min.js"
+        settings.SENTRY_DSN = "https://secretpublickey@o12345.ingest.us.sentry.io/999"
+
+        request = RequestFactory().get("/persons/attendees/")
+        response = ContentSecurityPolicyMiddleware(lambda r: HttpResponse("ok"))(request)
+        policy = response.headers["Content-Security-Policy"]
+
+        assert "https://js.sentry-cdn.com" in policy
+        assert "https://o12345.ingest.us.sentry.io" in policy
+        assert "secretpublickey" not in policy
+
+    def test_existing_csp_header_is_preserved(self):
+        def get_response(request):
+            resp = HttpResponse("ok")
+            resp.headers["Content-Security-Policy"] = "default-src 'none'"
+            return resp
+
+        request = RequestFactory().get("/")
+        response = ContentSecurityPolicyMiddleware(get_response)(request)
+        assert response.headers["Content-Security-Policy"] == "default-src 'none'"
+
 
 

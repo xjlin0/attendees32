@@ -98,10 +98,22 @@ class XForwardedForMiddleware:
         return self.get_response(request)
 
 
+def _origin(url):
+    if not url:
+        return ""
+    parsed = parse.urlsplit(url)
+    if parsed.scheme and parsed.hostname:
+        port = f":{parsed.port}" if parsed.port else ""
+        return f"{parsed.scheme}://{parsed.hostname}{port}"
+    return ""
+
+
 class ContentSecurityPolicyMiddleware:
     """
-    The part of a Content-Security-Policy no page depends on: no plugins, no <base> of another site, and no framing
-    beyond X_FRAME_OPTIONS. It doesn't limit scripts yet, since the pages have inline ones and load some from CDNs.
+    Sets a Content-Security-Policy header on every response.
+    Application pages enforce default-src and script-src without 'unsafe-inline';
+    Django admin paths permit 'unsafe-inline' only for third-party admin widgets
+    such as django-json-widget.
     """
 
     def __init__(self, get_response):
@@ -109,8 +121,43 @@ class ContentSecurityPolicyMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        if "Content-Security-Policy" in response.headers:
+            return response
+
         ancestors = "'self'" if settings.X_FRAME_OPTIONS == "SAMEORIGIN" else "'none'"
-        response.headers.setdefault(
-            "Content-Security-Policy", f"object-src 'none'; base-uri 'self'; frame-ancestors {ancestors}"
-        )
+        admin_prefix = "/" + str(getattr(settings, "ADMIN_URL", "admin/")).lstrip("/")
+        is_admin = request.path_info.startswith(admin_prefix)
+
+        script_sources = ["'self'", "https://unpkg.com"]
+        sentry_lib_origin = _origin(getattr(settings, "SENTRY_FRONTEND_LIB", ""))
+        if sentry_lib_origin and sentry_lib_origin not in script_sources:
+            script_sources.append(sentry_lib_origin)
+        if is_admin:
+            script_sources.append("'unsafe-inline'")
+
+        connect_sources = ["'self'", "https://cdnjs.cloudflare.com"]
+        for url in (
+            getattr(settings, "SENTRY_DSN", ""),
+            getattr(settings, "SENTRY_FRONTEND_LIB", ""),
+        ):
+            origin = _origin(url)
+            if origin and origin not in connect_sources:
+                connect_sources.append(origin)
+        if sentry_lib_origin:
+            for sentry_ingest in ("https://*.ingest.sentry.io", "https://*.ingest.us.sentry.io"):
+                if sentry_ingest not in connect_sources:
+                    connect_sources.append(sentry_ingest)
+
+        directives = [
+            "default-src 'self'",
+            f"script-src {' '.join(script_sources)}",
+            "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+            "img-src 'self' data: blob:",
+            "font-src 'self' data:",
+            f"connect-src {' '.join(connect_sources)}",
+            "object-src 'none'",
+            "base-uri 'self'",
+            f"frame-ancestors {ancestors}",
+        ]
+        response.headers["Content-Security-Policy"] = "; ".join(directives)
         return response

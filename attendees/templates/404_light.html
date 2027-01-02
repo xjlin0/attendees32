@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -20,6 +20,7 @@
     
     <p>This is not the page you were looking for.</p>
     
-    <button type="button" class="back-btn" onclick="history.back();">Go Back</button>
+    <button type="button" class="back-btn" data-history-back>Go Back</button>
+    <script src="{% static 'js/history_back.js' %}" defer></script>
   </body>
 </html>
