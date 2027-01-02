@@ -285,7 +285,9 @@ class TestContentSecurityPolicyMiddleware:
         policy = response.headers["Content-Security-Policy"]
 
         assert "https://js.sentry-cdn.com" in policy
+        assert "https://browser.sentry-cdn.com" in policy
         assert "https://o12345.ingest.us.sentry.io" in policy
+        assert "worker-src 'self' blob:" in policy
         assert "secretpublickey" not in policy
 
     def test_existing_csp_header_is_preserved(self):

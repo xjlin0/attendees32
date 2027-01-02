@@ -130,8 +130,12 @@ class ContentSecurityPolicyMiddleware:
 
         script_sources = ["'self'", "https://unpkg.com"]
         sentry_lib_origin = _origin(getattr(settings, "SENTRY_FRONTEND_LIB", ""))
-        if sentry_lib_origin and sentry_lib_origin not in script_sources:
-            script_sources.append(sentry_lib_origin)
+        if sentry_lib_origin:
+            if sentry_lib_origin not in script_sources:
+                script_sources.append(sentry_lib_origin)
+            # Sentry's loader script on js.sentry-cdn.com dynamically fetches the SDK bundle from browser.sentry-cdn.com.
+            if "https://browser.sentry-cdn.com" not in script_sources:
+                script_sources.append("https://browser.sentry-cdn.com")
         if is_admin:
             script_sources.append("'unsafe-inline'")
 
@@ -144,9 +148,13 @@ class ContentSecurityPolicyMiddleware:
             if origin and origin not in connect_sources:
                 connect_sources.append(origin)
         if sentry_lib_origin:
-            for sentry_ingest in ("https://*.ingest.sentry.io", "https://*.ingest.us.sentry.io"):
-                if sentry_ingest not in connect_sources:
-                    connect_sources.append(sentry_ingest)
+            for sentry_origin in (
+                "https://browser.sentry-cdn.com",
+                "https://*.ingest.sentry.io",
+                "https://*.ingest.us.sentry.io",
+            ):
+                if sentry_origin not in connect_sources:
+                    connect_sources.append(sentry_origin)
 
         directives = [
             "default-src 'self'",
@@ -155,6 +163,7 @@ class ContentSecurityPolicyMiddleware:
             "img-src 'self' data: blob:",
             "font-src 'self' data:",
             f"connect-src {' '.join(connect_sources)}",
+            "worker-src 'self' blob:",
             "object-src 'none'",
             "base-uri 'self'",
             f"frame-ancestors {ancestors}",
