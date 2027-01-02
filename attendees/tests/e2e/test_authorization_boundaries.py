@@ -1014,3 +1014,163 @@ class TestMfaOfTheAdmin:
     def test_nothing_changes_when_not_enforced(self, admin, settings):
         settings.MFA_ENFORCED = False
         assert admin.get(reverse("admin:index")).status_code == 200
+
+
+class TestPentestHardening:
+    """Authorization boundary regression tests for pentest hardening."""
+
+    def test_ordinary_member_cannot_access_nearest_neighbors_with_own_header(self, api_login, golden):
+        client = api_login("golden_member")
+        me = client.user.attendee
+        target(client, me)
+        org = client.user.organization
+        own_addr = Address.objects.create(raw="100 Own St", latitude=37.7749, longitude=-122.4194)
+        own_place = Place.objects.create(
+            organization=org,
+            address=own_addr,
+            content_type=ContentType.objects.get_for_model(Attendee),
+            object_id=str(me.pk),
+            display_name="Own Home",
+        )
+        response = client.get(f"/whereabouts/api/nearest_neighbors_for/{own_place.pk}/", {"take": 50})
+        assert response.status_code == 403
+
+        # Privileged organizer with valid target header still works
+        org_client = target(api_login("golden_data_organizer"), me)
+        allowed = org_client.get(f"/whereabouts/api/nearest_neighbors_for/{own_place.pk}/", {"take": 5})
+        assert allowed.status_code == 200
+
+    def test_ordinary_member_cannot_create_or_edit_places_of_others_or_organization(self, api_login, golden):
+        client = api_login("golden_member")
+        me = client.user.attendee
+        wilson = golden.attendee("wong_wilson")
+        target(client, me)
+        org = client.user.organization
+        attendee_ct = ContentType.objects.get_for_model(Attendee)
+        org_ct = ContentType.objects.get_for_model(Organization)
+
+        # 1. Cannot create a Place targeting another attendee even with own X-Target-Attendee-Id
+        create_resp = client.post(
+            "/whereabouts/api/datagrid_data_place/",
+            {
+                "content_type": attendee_ct.pk,
+                "object_id": str(wilson.pk),
+                "display_name": "Injected Place",
+                "address": {"raw": "999 Inject Rd"},
+            },
+            format="json",
+        )
+        assert create_resp.status_code == 403
+
+        # 2. Cannot update or delete the organization's own Place even though it is readable
+        org_place = Place.objects.create(
+            organization=org,
+            address=Address.objects.create(raw="1 Church Way"),
+            content_type=org_ct,
+            object_id=str(org.pk),
+            display_name="Main Campus",
+        )
+        assert client.patch(
+            f"/whereabouts/api/datagrid_data_place/{org_place.pk}/",
+            {"display_name": "Hacked Campus"},
+            format="json",
+        ).status_code == 403
+        assert client.delete(f"/whereabouts/api/datagrid_data_place/{org_place.pk}/").status_code == 403
+        org_place.refresh_from_db()
+        assert org_place.display_name == "Main Campus"
+
+    def test_ordinary_member_cannot_geocode_another_members_or_org_place(self, api_login, golden):
+        client = api_login("golden_member")
+        wilson = golden.attendee("wong_wilson")
+        org = client.user.organization
+        other_place = Place.objects.create(
+            organization=org,
+            address=Address.objects.create(raw="88 Secret Ln"),
+            content_type=ContentType.objects.get_for_model(Attendee),
+            object_id=str(wilson.pk),
+            display_name="Wilson Home",
+        )
+        org_place = Place.objects.create(
+            organization=org,
+            address=Address.objects.create(raw="2 Church Way"),
+            content_type=ContentType.objects.get_for_model(Organization),
+            object_id=str(org.pk),
+            display_name="Org HQ",
+        )
+        with patch("attendees.whereabouts.views.api.update_spatial.CoordinatesService.geocode_address") as geo:
+            assert client.post(f"/whereabouts/api/update_spatial_for/{other_place.pk}/").status_code == 404
+            assert client.post(f"/whereabouts/api/update_spatial_for/{org_place.pk}/").status_code == 404
+            geo.assert_not_called()
+
+    def test_ordinary_member_does_not_receive_merged_primary_uuid_of_stranger(self, api_login, golden):
+        wilson = golden.attendee("wong_wilson")
+        duplicate = Attendee.objects.create(
+            first_name="WilsonDup",
+            last_name="Wong",
+            division=wilson.division,
+            gender="MALE",
+            is_removed=True,
+            merged_into=wilson,
+        )
+        member_resp = api_login("golden_member").get(f"/persons/api/datagrid_data_attendee/{duplicate.pk}/")
+        assert member_resp.status_code == 404
+        assert str(wilson.pk) not in member_resp.content.decode()
+
+        organizer_resp = api_login("golden_data_organizer").get(
+            f"/persons/api/datagrid_data_attendee/{duplicate.pk}/"
+        )
+        assert organizer_resp.status_code == 410
+        assert organizer_resp.json()["merged_into"] == str(wilson.pk)
+
+    def test_registration_cannot_reference_cross_organization_assembly_or_registrant(self, api_login, golden, heaven):
+        organizer = api_login("golden_data_organizer")
+        own_assembly = Assembly.objects.filter(division__organization=organizer.user.organization).first()
+        # Cross-org assembly
+        resp_assembly = organizer.post(
+            "/persons/api/all_registrations/",
+            {"assembly": heaven.assembly.pk, "registrant": str(golden.attendee("chen_zhiming").pk)},
+            format="json",
+        )
+        assert resp_assembly.status_code in (400, 403)
+        assert not Registration.objects.filter(
+            assembly=heaven.assembly, registrant=golden.attendee("chen_zhiming")
+        ).exists()
+        # Cross-org registrant
+        resp_registrant = organizer.post(
+            "/persons/api/all_registrations/",
+            {"assembly": own_assembly.pk, "registrant": str(heaven.attendee.pk)},
+            format="json",
+        )
+        assert resp_registrant.status_code in (400, 403)
+        assert not Registration.objects.filter(
+            assembly=own_assembly, registrant=heaven.attendee
+        ).exists()
+
+    def test_unaffiliated_and_outsider_do_not_trigger_500_on_places_or_attendings(self, api_login, golden):
+        wilson = golden.attendee("wong_wilson")
+        unaff = api_login("golden_unaffiliated")
+        resp_places = unaff.get("/whereabouts/api/user_places/")
+        assert resp_places.status_code == 200
+        assert rows(resp_places) == []
+
+        resp_att = target(unaff, wilson).get("/persons/api/attendee_attendings/")
+        assert resp_att.status_code == 403
+
+        outsider = api_login("golden_outsider")
+        assert outsider.get("/whereabouts/api/user_places/").status_code in (401, 403)
+        assert target(outsider, wilson).get("/persons/api/attendee_attendings/").status_code == 403
+
+    def test_production_hides_drf_browsable_api_and_router_roots(self):
+        with open("config/settings/production.py", encoding="utf-8") as f:
+            prod_settings = f.read()
+        assert 'REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"]' in prod_settings
+        assert "rest_framework.renderers.JSONRenderer" in prod_settings
+        for url_file in (
+            "attendees/persons/urls.py",
+            "attendees/occasions/urls.py",
+            "attendees/whereabouts/urls.py",
+        ):
+            with open(url_file, encoding="utf-8") as f:
+                src = f.read()
+            assert "SimpleRouter()" in src
+

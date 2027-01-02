@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import include, path
 from rest_framework import routers
 
@@ -40,7 +41,7 @@ from attendees.persons.views import (  # api_attendee_relationships_viewset,
 
 app_name = "persons"
 
-router = routers.DefaultRouter()  # (trailing_slash=False)
+router = routers.DefaultRouter() if settings.DEBUG else routers.SimpleRouter()
 router.register(
     "api/datagrid_data_attendees",
     api_datagrid_data_attendees_viewset,

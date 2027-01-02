@@ -25,16 +25,17 @@ class ApiAttendeeAttendingsViewSet(viewsets.ModelViewSet):
             Attendee, pk=target_attendee_id
         )
         current_user_organization = self.request.user.organization
+        current_attendee = getattr(self.request.user, "attendee", None)
         is_self = (
             current_user_organization
-            and self.request.user.attendee
-            and self.request.user.attendee == target_attendee
+            and current_attendee is not None
+            and current_attendee == target_attendee
         )
         is_privileged = current_user_organization and self.request.user.privileged_to_edit(target_attendee_id)
         if target_attendee and (
             is_self
             or is_privileged
-            or self.request.user.attendee.can_schedule_attendee(target_attendee.id)
+            or (current_attendee is not None and current_attendee.can_schedule_attendee(target_attendee.id))
         ):
             attending_id = self.kwargs.get("pk")
             filters = {

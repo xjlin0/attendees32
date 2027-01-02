@@ -96,9 +96,14 @@ class ApiDatagridDataAttendeeViewSet(ModelViewSet):  # from GenericAPIView
             and held.merged_into_id is not None
         ):
             primary = AttendeeMergeService.primary_of(held)
-            if primary is None or primary.is_removed:
-                raise AttendeeGone()
-            raise AttendeeMergedAway(primary.pk)
+            can_see_merge = request.user.can_see_all_organizational_meets_attendees() or (
+                primary is not None
+                and visible_attendees(request.user).filter(pk=primary.pk).exists()
+            )
+            if can_see_merge:
+                if primary is None or primary.is_removed:
+                    raise AttendeeGone()
+                raise AttendeeMergedAway(primary.pk)
 
         return super().retrieve(request, *args, **kwargs)
 
