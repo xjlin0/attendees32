@@ -153,9 +153,13 @@ COMPRESS_FILTERS = {
 # https://docs.djangoproject.com/en/dev/ref/settings/#logging
 # See https://docs.djangoproject.com/en/dev/topics/logging for
 # more details on how to customize your logging configuration.
-# A sample logging configuration. The only tangible logging
-# performed by this configuration is to send an email to
-# the site admins on every HTTP 500 error when DEBUG=False.
+# When Sentry is configured, disable per-error admin emails by default so
+# error spikes or pentests cannot exhaust the Mailgun quota.
+EMAIL_ADMIN_ERRORS = env.bool("DJANGO_EMAIL_ADMIN_ERRORS", default=not bool(SENTRY_DSN))  # noqa F405
+if not EMAIL_ADMIN_ERRORS:
+    MANAGERS = []
+_ERROR_HANDLERS = ["console", "mail_admins"] if EMAIL_ADMIN_ERRORS else ["console"]
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -179,15 +183,15 @@ LOGGING = {
         },
     },
     "root": {"level": "INFO", "handlers": ["console"]},
-    "loggers": {  # somehow this doesn't work https://stackoverflow.com/a/19257221/4257237
+    "loggers": {
         "django.request": {
-            "handlers": ["mail_admins"],
+            "handlers": _ERROR_HANDLERS,
             "level": "ERROR",
             "propagate": True,
         },
         "django.security.DisallowedHost": {
             "level": "ERROR",
-            "handlers": ["console", "mail_admins"],
+            "handlers": _ERROR_HANDLERS,
             "propagate": True,
         },
     },

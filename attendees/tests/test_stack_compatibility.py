@@ -30,3 +30,13 @@ class TestStackCompatibility:
     def test_pgtrigger_registry_is_populated(self):
         triggers = list(pgtrigger.registered())
         assert len(triggers) > 0
+
+    def test_packaging_is_pinned_in_base_requirements(self):
+        # kombu.transport.redis imports packaging.version.Version; production images
+        # do not install pytest/Sphinx, so base.txt must pin packaging directly.
+        import packaging.version
+
+        assert packaging.version.Version("1.0")
+        with open("requirements/base.txt", encoding="utf-8") as f:
+            lines = [line.strip() for line in f if line.strip() and not line.strip().startswith("#")]
+        assert any(line.startswith("packaging==") for line in lines)
