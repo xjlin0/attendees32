@@ -1,3 +1,6 @@
+from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
 from attendees.persons.models import Folk, FolkAttendee
@@ -32,6 +35,8 @@ class FolkAttendeeSerializer(SecretAudienceMixin, OrganizationScopedRelationsMix
         "folk": "division__organization",
         "attendee": "division__organization",
     }
+    ALLOWED_FILE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf"})
+    MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
 
     folk = FolkField(queryset=Folk.objects.all())
     file_path = serializers.SerializerMethodField(required=False, read_only=True)
@@ -39,6 +44,33 @@ class FolkAttendeeSerializer(SecretAudienceMixin, OrganizationScopedRelationsMix
     class Meta:
         model = FolkAttendee
         fields = "__all__"
+
+    def validate_file(self, value):
+        if value is None:
+            return value
+        size = getattr(value, "size", None)
+        if size is not None and size > self.MAX_FILE_SIZE_BYTES:
+            raise serializers.ValidationError("File size must be 10 MB or smaller.")
+        ext = Path(getattr(value, "name", "") or "").suffix.lower()
+        if ext not in self.ALLOWED_FILE_EXTENSIONS:
+            raise serializers.ValidationError("Only image (JPG, PNG, GIF, WEBP) and PDF files are allowed.")
+        if ext == ".pdf":
+            pos = value.tell() if hasattr(value, "tell") else 0
+            header = value.read(5)
+            if hasattr(value, "seek"):
+                value.seek(pos)
+            if header != b"%PDF-":
+                raise serializers.ValidationError("Invalid PDF file.")
+        else:
+            pos = value.tell() if hasattr(value, "tell") else 0
+            try:
+                Image.open(value).verify()
+            except (UnidentifiedImageError, OSError, ValueError):
+                raise serializers.ValidationError("Invalid image file.")
+            finally:
+                if hasattr(value, "seek"):
+                    value.seek(pos)
+        return value
 
     def validate(self, attrs):
         """

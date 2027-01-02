@@ -1266,5 +1266,100 @@ class TestPentestHardening:
         assert client.get("/occasions/api/organization_meet_character_attendance_stats/", {"filter": "not-valid-json"}).status_code == 400
         assert client.get("/occasions/api/organization_meet_character_attendance_stats/", {"sort": "not-valid-json"}).status_code == 400
 
+    def test_orm_traversal_blocked_on_characters_meets_rosters_and_attendees(self, api_login, golden):
+        member = api_login("golden_member")
+        assert member.get(
+            "/occasions/api/organization_characters/",
+            {
+                "searchOperation": "contains",
+                "searchExpr": "assembly__division__organization__user__password",
+                "searchValue": "argon2",
+            },
+        ).status_code == 400
+        assert member.get(
+            "/occasions/api/organization_meets/",
+            {
+                "searchOperation": "contains",
+                "searchExpr": "assembly__division__organization__user__password",
+                "searchValue": "argon2",
+            },
+        ).status_code == 400
+        assert member.get(
+            "/occasions/api/organization_meets/",
+            {"model": "([invalid-regex"},
+        ).status_code == 200
+        assert member.get(
+            "/occasions/api/organization_meet_rosters/",
+            {
+                "meets[]": ["sunday_worship"],
+                "start": "2026-01-01T00:00:00Z",
+                "finish": "2026-12-31T23:59:59Z",
+                "filter": '["user__password","startswith","argon2"]',
+            },
+        ).status_code == 400
+        assert member.get(
+            "/persons/api/datagrid_data_attendees/",
+            {"filter": '["pasts__infos","contains","secret"]'},
+        ).status_code == 400
+
+    def test_websocket_refused_when_debug_is_false(self, settings):
+        import asyncio
+        from config.websocket import websocket_application
+
+        settings.DEBUG = False
+        sent = []
+
+        async def receive():
+            return {"type": "websocket.connect"}
+
+        async def send(msg):
+            sent.append(msg)
+
+        asyncio.run(websocket_application({"type": "websocket"}, receive, send))
+        assert sent == [{"type": "websocket.close", "code": 4403}]
+
+    def test_production_start_uses_wsgi_not_asgi(self):
+        with open("compose/production/django/start", encoding="utf-8") as f:
+            src = f.read()
+        assert "gunicorn config.wsgi" in src
+        assert "UvicornWorker" not in src
+
+    def test_occurrences_handles_outsider_and_bad_dates_without_500(self, api_login, golden):
+        outsider = api_login("golden_outsider")
+        assert outsider.get("/occasions/api/organization_occurrences/").status_code == 200
+        member = api_login("golden_member")
+        assert member.get(
+            "/occasions/api/organization_occurrences/",
+            {"start": "bad-date", "end": "bad-date"},
+        ).status_code == 400
+
+    def test_envelopes_view_sanitizes_css_params_and_report_scopes_meet(self, login, golden):
+        client = login("golden_data_organizer")
+        env_resp = client.get(
+            "/persons/attendingmeet_envelopes/",
+            {
+                "meet": "d7c8Fd_cfcch_congregation_directory",
+                "senderColor": "red; background:url(https://evil.example)",
+                "senderInnerWidth": "10rem; position:fixed",
+            },
+        )
+        assert env_resp.status_code == 200
+        html = env_resp.content.decode("utf-8")
+        assert "evil.example" not in html
+        assert "position:fixed" not in html
+
+        bad_report = client.get("/persons/attendingmeet_report/", {"meet": "nonexistent_meet_slug"})
+        assert bad_report.status_code == 404
+
+    def test_production_mfa_and_social_auth_defaults(self):
+        with open("config/settings/production.py", encoding="utf-8") as f:
+            prod_src = f.read()
+        assert 'MFA_ENFORCED = env.bool("DJANGO_MFA_ENFORCED", default=True)' in prod_src
+        assert 'ADMIN_URL = env("DJANGO_ADMIN_URL")' in prod_src
+
+        from django.conf import settings as django_settings
+        assert django_settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION is False
+        assert django_settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT is False
+
 
 

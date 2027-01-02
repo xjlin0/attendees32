@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from attendees.persons.models import Attendee, Category, Folk, FolkAttendee, GenderEnum, Relation
 from attendees.persons.serializers.folk_attendee_serializer import FolkAttendeeSerializer
@@ -54,3 +55,36 @@ class TestFolkAttendeeSerializer:
         )
         assert not serializer.is_valid()
         assert "folk" in serializer.errors
+
+    @pytest.mark.parametrize("filename, payload, content_type", [
+        ("xss.html", b"<script>alert(1)</script>", "text/html"),
+        ("xss.svg", b"<svg onload=alert(1)></svg>", "image/svg+xml"),
+        ("fake.pdf", b"<html>not a pdf</html>", "application/pdf"),
+        ("fake.png", b"not an image", "image/png"),
+    ])
+    def test_unsafe_or_spoofed_file_uploads_are_rejected(self, household, filename, payload, content_type):
+        upload = SimpleUploadedFile(filename, payload, content_type=content_type)
+        serializer = FolkAttendeeSerializer(
+            data={
+                "folk": str(household["folk"].id),
+                "attendee": str(household["attendee"].id),
+                "role": household["role"].id,
+                "infos": {},
+                "file": upload,
+            }
+        )
+        assert not serializer.is_valid()
+        assert "file" in serializer.errors
+
+    def test_valid_pdf_upload_is_accepted(self, household):
+        upload = SimpleUploadedFile("consent.pdf", b"%PDF-1.4\n%%EOF\n", content_type="application/pdf")
+        serializer = FolkAttendeeSerializer(
+            data={
+                "folk": str(household["folk"].id),
+                "attendee": str(household["attendee"].id),
+                "role": household["role"].id,
+                "infos": {},
+                "file": upload,
+            }
+        )
+        assert serializer.is_valid(), serializer.errors

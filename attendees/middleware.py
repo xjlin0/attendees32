@@ -1,7 +1,7 @@
 import re
 
 from urllib import parse
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.utils import timezone
 # from django.utils.deprecation import MiddlewareMixin
 from django.conf import settings
@@ -83,7 +83,11 @@ class TimezoneMiddleware:
         tzname = request.COOKIES.get('timezone') or settings.CLIENT_DEFAULT_TIME_ZONE
         # zoneinfo, not pytz: Django 5 attaches the active zone to naive datetimes with replace(tzinfo=...), which
         # gives a pytz zone its local mean time (Los Angeles: -07:53) instead of standard or daylight time.
-        timezone.activate(ZoneInfo(parse.unquote(tzname)))
+        try:
+            tz = ZoneInfo(parse.unquote(tzname))
+        except (ZoneInfoNotFoundError, ValueError, KeyError):
+            tz = ZoneInfo(settings.CLIENT_DEFAULT_TIME_ZONE)
+        timezone.activate(tz)
         return self.get_response(request)
 
 
@@ -93,8 +97,15 @@ class XForwardedForMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if "HTTP_X_FORWARDED_FOR" in request.META:
-            request.META["REMOTE_ADDR"] = request.META["HTTP_X_FORWARDED_FOR"].split(",")[0].strip()
+        xff = request.META.get("HTTP_X_FORWARDED_FOR")
+        if xff:
+            parts = [ip.strip() for ip in xff.split(",") if ip.strip()]
+            if parts:
+                num_proxies = getattr(settings, "REST_FRAMEWORK", {}).get("NUM_PROXIES") or 1
+                num_proxies = max(1, int(num_proxies))
+                request.META["REMOTE_ADDR"] = (
+                    parts[-num_proxies] if len(parts) >= num_proxies else parts[0]
+                )
         return self.get_response(request)
 
 
