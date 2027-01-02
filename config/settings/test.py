@@ -28,3 +28,8 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Your stuff...
 # ------------------------------------------------------------------------------
+# Disable default DRF throttling during fast pytest runs; dedicated throttle tests enable it explicitly
+REST_FRAMEWORK = {  # noqa F405
+    **REST_FRAMEWORK,  # noqa F405
+    "DEFAULT_THROTTLE_CLASSES": (),
+}

@@ -14,6 +14,9 @@ class UserDetailView(LoginRequiredMixin, DetailView):
     slug_field = "username"
     slug_url_kwarg = "username"
 
+    def get_queryset(self):
+        return User.objects.filter(pk=self.request.user.pk)
+
 
 user_detail_view = UserDetailView.as_view()
 

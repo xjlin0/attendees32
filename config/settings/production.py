@@ -202,3 +202,5 @@ MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = False
 REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = (  # noqa F405
     "rest_framework.renderers.JSONRenderer",
 )
+# Behind a single trusted reverse proxy (Apache), use the proxy-appended client IP for throttling
+REST_FRAMEWORK["NUM_PROXIES"] = env.int("DJANGO_DRF_NUM_PROXIES", default=1)  # noqa F405

@@ -381,6 +381,10 @@ SOCIALACCOUNT_ADAPTER = "attendees.users.adapters.SocialAccountAdapter"
 ACCOUNT_RATE_LIMITS = {
     "login": env("DJANGO_LOGIN_RATE_LIMIT", default="30/m/ip"),
     "login_failed": env("DJANGO_LOGIN_FAILED_RATE_LIMIT", default="3/10m"),
+    "reset_password": env("DJANGO_RESET_PASSWORD_RATE_LIMIT", default="5/10m/ip,3/10m/key"),
+    "reset_password_from_key": env("DJANGO_RESET_PASSWORD_KEY_RATE_LIMIT", default="5/10m/ip"),
+    "request_login_code": env("DJANGO_LOGIN_CODE_RATE_LIMIT", default="5/10m/ip,3/10m/key"),
+    "signup": env("DJANGO_SIGNUP_RATE_LIMIT", default="5/10m/ip"),
 }
 ACCOUNT_UNIQUE_EMAIL = True
 
@@ -431,6 +435,14 @@ REST_FRAMEWORK = {
         # 'rest_framework.permissions.IsAuthenticated',
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": env("DJANGO_API_ANON_THROTTLE_RATE", default="30/min"),
+        "user": env("DJANGO_API_USER_THROTTLE_RATE", default="300/min"),
+    },
     'DEFAULT_PAGINATION_CLASS': 'attendees.persons.paginators.CustomStorePagination',
     'PAGE_SIZE': 20,
 }

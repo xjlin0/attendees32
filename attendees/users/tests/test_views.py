@@ -80,11 +80,20 @@ class TestUserRedirectView:
 class TestUserDetailView:
     def test_authenticated(self, user: User, rf: RequestFactory):
         request = rf.get("/fake-url/")
-        request.user = UserFactory()
+        request.user = user
 
         response = user_detail_view(request, username=user.username)
 
         assert response.status_code == 200
+
+    def test_authenticated_cannot_view_other_user(self, user: User, rf: RequestFactory):
+        from django.http import Http404
+
+        request = rf.get("/fake-url/")
+        request.user = UserFactory()
+
+        with pytest.raises(Http404):
+            user_detail_view(request, username=user.username)
 
     def test_not_authenticated(self, user: User, rf: RequestFactory):
         request = rf.get("/fake-url/")
