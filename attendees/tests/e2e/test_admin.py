@@ -16,10 +16,8 @@ class TestAdmin:
     def test_an_ordinary_member_is_turned_away_from_the_admin(self, golden, login):
         client = login("golden_member")
         response = client.get("/admin123/", follow=False)
-        # Django's admin sends a non-staff user to its own login page.
-        assert response.status_code in {302, 403}
-        if response.status_code == 302:
-            assert "login" in response["Location"]
+        # Non-staff users receive 404 so the hidden admin URL is never confirmed or leaked in redirects.
+        assert response.status_code == 404
 
     def test_the_attendee_changelist_opens_and_finds_a_person(self, golden, login):
         client = login("golden_superuser")

@@ -990,25 +990,37 @@ class TestMfaOfTheAdmin:
         return client
 
     def test_a_password_is_not_enough(self, admin):
-        response = admin.get(reverse("admin:index"), follow=True)
-        assert reverse("mfa_index") in response.redirect_chain[1][0]
+        response = admin.get(reverse("admin:index"), follow=False)
+        assert response.status_code == 302
+        assert reverse("mfa_index") in response["Location"]
+        assert reverse("admin:index") not in response["Location"]
+        assert "users" in response["Location"]
         with patch("attendees.users.admin.subprocess.run") as dump:
             assert admin.post(reverse(self.BACKUP), {"pwd": "pass-word-1"}).status_code == 302
         dump.assert_not_called()
 
     def test_the_admin_login_form_is_not_offered(self, admin):
         admin.logout()
+        index_resp = admin.get(reverse("admin:index"))
+        assert index_resp.status_code == 404
         response = admin.post(reverse("admin:login"), {"username": "root", "password": "pass-word-1"})
-        assert response.url.startswith(reverse("account_login"))
+        assert response.status_code == 404
         assert "_auth_user_id" not in admin.session
 
     def test_with_a_code_the_admin_opens(self, admin):
         secret = totp_auth.generate_totp_secret()
         totp_auth.TOTP.activate(admin.root, secret)
-        asked = admin.get(reverse("admin:login"), {"next": reverse("admin:index")})
+        asked = admin.get(reverse("admin:index"))
+        assert asked.status_code == 302
         assert asked.url.startswith(reverse("mfa_reauthenticate"))
+        assert reverse("admin:index") not in asked.url
         code = totp_auth.format_hotp_value(totp_auth.hotp_value(secret, next(totp_auth.yield_hotp_counters_from_time())))
-        assert admin.post(asked.url, {"code": code}).url == reverse("admin:index")
+        reauth = admin.post(asked.url, {"code": code}, follow=False)
+        assert reauth.status_code == 302
+        assert reauth.url == reverse("users:redirect")
+        landed = admin.get(reauth.url, follow=False)
+        assert landed.status_code == 302
+        assert landed.url == reverse("admin:index")
         assert admin.get(reverse("admin:index")).status_code == 200
 
     def test_nothing_changes_when_not_enforced(self, admin, settings):
@@ -1356,6 +1368,7 @@ class TestPentestHardening:
             prod_src = f.read()
         assert 'MFA_ENFORCED = env.bool("DJANGO_MFA_ENFORCED", default=True)' in prod_src
         assert 'ADMIN_URL = env("DJANGO_ADMIN_URL")' in prod_src
+        assert 'SECURE_REFERRER_POLICY = env("DJANGO_SECURE_REFERRER_POLICY", default="same-origin")' in prod_src
 
         from django.conf import settings as django_settings
         assert django_settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION is False

@@ -1,0 +1,2 @@
+{% load i18n %}
+{% blocktrans %}If an account exists for {{recipient}}, a sign-in code has been sent.{% endblocktrans %}
