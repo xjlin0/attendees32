@@ -9,7 +9,12 @@ from attendees.whereabouts.models import Organization
 def api_client():
     client = APIClient()
     org = Organization.objects.create(slug="test_org_n", display_name="Test Org N")
-    user = User.objects.create(username="testuser_neighbors", email="test_n@example.com", organization=org)
+    user = User.objects.create(
+        username="testuser_neighbors",
+        email="test_n@example.com",
+        organization=org,
+        is_superuser=True,
+    )
     client.force_login(user)
     return client
 
@@ -91,3 +96,16 @@ class TestNearestNeighborsAPIView:
             assert kwargs['take'] == 20
             assert kwargs['skip'] == 10
             assert kwargs['meets'] == ['slug1', 'slug2']
+
+    def test_non_privileged_user_cannot_fetch_nearest_neighbors(self):
+        client = APIClient()
+        org = Organization.objects.create(slug="test_org_n_unpriv", display_name="Test Org Unpriv")
+        user = User.objects.create(
+            username="testuser_neighbors_unpriv",
+            email="test_n_unpriv@example.com",
+            organization=org,
+        )
+        client.force_login(user)
+        url = reverse('whereabouts:nearest_neighbors', kwargs={'pk': 'user-uuid-123'})
+        response = client.get(url)
+        assert response.status_code == 403

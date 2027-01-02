@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import include, path
 from rest_framework import routers
 
@@ -19,7 +20,7 @@ from attendees.whereabouts.views import (
 
 app_name = "whereabouts"
 
-router = routers.DefaultRouter()
+router = routers.DefaultRouter() if settings.DEBUG else routers.SimpleRouter()
 router.register(
     "api/user_divisions",
     api_user_division_viewset,

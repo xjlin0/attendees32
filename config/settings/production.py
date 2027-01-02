@@ -197,3 +197,8 @@ LOGGING = {
 # ------------------------------------------------------------------------------
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
 MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = False
+
+# Disable DRF's interactive HTML Browsable API in production
+REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = (  # noqa F405
+    "rest_framework.renderers.JSONRenderer",
+)

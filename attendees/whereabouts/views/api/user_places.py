@@ -29,7 +29,11 @@ class ApiUserPlaceViewSet(LoginRequiredMixin, ReadOnlyModelViewSet):
             places = (
                 Place.objects
                 if self.request.user.privileged()
-                else self.request.user.attendee.contacts
+                else (
+                    self.request.user.attendee.contacts
+                    if hasattr(self.request.user, "attendee")
+                    else Place.objects.none()
+                )
             )
 
             if place_id:

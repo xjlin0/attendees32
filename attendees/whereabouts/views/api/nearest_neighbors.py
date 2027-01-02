@@ -31,6 +31,18 @@ class NearestNeighborsAPIView(SpyGuard, APIView):
 
     def get(self, request, pk, format=None):
         logger.info(f"NearestNeighborsAPIView, pk: {pk}")
+        if not (
+            request.user.organization
+            and (
+                request.user.is_superuser
+                or request.user.can_see_all_organizational_meets_attendees()
+            )
+        ):
+            return Response(
+                {"detail": "You do not have permission to view nearest neighbors."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         try:
             take = int(request.query_params.get("take", 20))
         except ValueError:

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import include, path
 from rest_framework import routers
 
@@ -37,7 +38,7 @@ from attendees.occasions.views import (
 
 app_name = "occasions"
 
-router = routers.DefaultRouter()
+router = routers.DefaultRouter() if settings.DEBUG else routers.SimpleRouter()
 router.register(
     "api/(?P<division_slug>.+)/(?P<assembly_slug>.+)/assembly_meet_attendances",
     api_assembly_meet_attendances_viewset,

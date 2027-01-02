@@ -38,9 +38,16 @@ class ApiAllRegistrationsViewsSet(LoginRequiredMixin, viewsets.ModelViewSet):
 
     def require_visible_registrant(self, serializer):
         user = self.request.user
-        if user.can_see_all_organizational_meets_attendees():
-            return
+        if not user.organization:
+            raise PermissionDenied(detail="Not allowed to register without an organization")
+        assembly = serializer.validated_data.get("assembly", getattr(serializer.instance, "assembly", None))
+        if assembly is None or assembly.division.organization_id != user.organization_id:
+            raise PermissionDenied(detail="Not allowed to register for an assembly outside your organization")
         registrant = serializer.validated_data.get("registrant", getattr(serializer.instance, "registrant", None))
+        if user.can_see_all_organizational_meets_attendees():
+            if registrant is not None and registrant.division.organization_id != user.organization_id:
+                raise PermissionDenied(detail="Not allowed to register for an attendee outside your organization")
+            return
         if registrant is None or not visible_attendees(user).filter(pk=registrant.pk).exists():
             raise PermissionDenied(detail="Not allowed to register for that attendee")
 
